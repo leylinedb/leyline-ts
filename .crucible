@@ -1,0 +1,15 @@
+[
+  "AGENTS.md",
+  "crucible-model.json",
+  "crucible.json",
+  "package.json",
+  "src/client.ts",
+  "src/errors.ts",
+  "src/index.ts",
+  "src/models.ts",
+  "src/roles.ts",
+  "src/runtime.ts",
+  "src/schemas.ts",
+  "tsconfig.json",
+  "typedoc.json"
+]

@@ -1,0 +1,50 @@
+{
+  "name": "@leylinedb/client",
+  "version": "0.1.0",
+  "description": "TypeScript client for the Leyline graph database API.",
+  "keywords": [
+    "leyline",
+    "leylinedb",
+    "graph-database",
+    "cypher",
+    "serverless"
+  ],
+  "homepage": "https://leylinedb.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/leylinedb/leyline-ts"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "crucible.json",
+    "crucible-model.json",
+    "README.md",
+    "AGENTS.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p ."
+  },
+  "devDependencies": {
+    "typescript": ">=5.7 <7"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "crucible": {
+    "version": "0.10.1",
+    "service": "com.leylinedb#Leyline",
+    "serviceVersion": "2026-09-04"
+  }
+}
