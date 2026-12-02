@@ -1,0 +1,70 @@
+name: publish
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - src/**
+      - README.md
+      - LICENSE
+      - AGENTS.md
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+      - name: Ensure npm >= 11.5.1 for Trusted Publishing
+        run: npm install -g npm@11.5.1 && npm --version
+      - name: Check whether release version is new
+        id: version
+        run: |
+          if [ ! -f package.json ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          ver=$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          if git rev-parse "v$ver" >/dev/null 2>&1; then
+            echo "Tag v$ver already exists; skipping publish."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build, verify, and pack
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          npm install --ignore-scripts
+          npm run build
+          if [ -d tests ]; then
+            for f in tests/*.mjs; do
+              [ -e "$f" ] || continue
+              node "$f" .
+            done
+          fi
+          tgz=$(npm pack --ignore-scripts | tail -n 1)
+          echo "TGZ=$tgz" >> "$GITHUB_ENV"
+      - name: Publish to npm via OIDC Trusted Publishing
+        if: steps.version.outputs.skip != 'true'
+        run: npm publish "$TGZ" --registry https://registry.npmjs.org --access public --provenance --ignore-scripts
+      - name: Tag and create GitHub Release
+        if: steps.version.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git tag -a "v$VERSION" -m "Release v$VERSION"
+          git push origin "v$VERSION"
+          gh release create "v$VERSION" --title "v$VERSION" --generate-notes

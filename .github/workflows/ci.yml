@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check package metadata and build
+        run: |
+          if [ ! -f package.json ]; then
+            echo "Awaiting initial SDK sync PR."
+            exit 0
+          fi
+          npm ci --ignore-scripts 2>/dev/null || npm install --ignore-scripts
+          npm run build
+          if [ -d tests ]; then
+            for f in tests/*.mjs; do
+              [ -e "$f" ] || continue
+              node "$f" .
+            done
+          fi
+          npm pack --dry-run --ignore-scripts
+      - name: Verify no internal org leaks
+        run: |
+          if grep -rn "Operation-Leyline" README.md docs package.json src 2>/dev/null; then
+            echo "::error::Internal organization name leaked into public SDK files"
+            exit 1
+          fi
