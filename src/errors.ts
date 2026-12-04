@@ -42,7 +42,7 @@ export class AccessDeniedException extends LeylineException {
  * Use `reason` to choose recovery. For a revision mismatch, read the
  * resource again and reconcile changes before submitting a new request.
  * For temporary conflicts such as `historyPolicyPending`,
- * `historyCommitPending`, `organizationMoving`, or
+ * `historyCommitPending`, `organizationMoving`, `compactionPending`, or
  * `materializationPending`, wait as directed by `Retry-After` before retrying.
  *
  * For `concurrentModification` or `writeOutcomeUnknown`, retry with the

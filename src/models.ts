@@ -5,6 +5,25 @@ import type * as __client from "./client.js";
 import type * as __errors from "./errors.js";
 
 /**
+ * A running export holding an active export slot.
+ */
+export interface ActiveExportSlot {
+  /**
+   * The graph the export reads.
+   */
+  graphId: GraphId;
+  /**
+   * The export occupying the slot. Pass this and the graph id to {@link __client.LeylineClient.getExport | LeylineClient.getExport}.
+   */
+  exportId: ExportId;
+}
+
+/**
+ * Up to 100 active exports from the requested region.
+ */
+export type ActiveExportSlotList = ActiveExportSlot[];
+
+/**
  * Up to three active imports shown in a graph summary.
  */
 export type ActiveImportSummaryList = ImportSummary[];
@@ -85,7 +104,15 @@ export type ApiKeyMaxLifetimeSeconds = bigint;
 export type ApiKeyName = string;
 
 /**
- * The secret half of an API key. Send it as a bearer token.
+ * The secret half of an API key. Send it as `Authorization: Bearer <key>`.
+ * `Authorization: <key>` is also supported. The SDKs use `Bearer`.
+ *
+ * A key has 37 characters. It starts with `ley_`, followed by 26 Crockford
+ * base32 characters and a 7-character CRC-32 checksum encoded in the same
+ * alphabet. The alphabet is uppercase and leaves out `I`, `L`, `O` and `U`.
+ * The `ley_` prefix and this layout are fixed, so secret
+ * scanners can match a leaked key; treat the rest as opaque. Never build a key
+ * yourself: only {@link __client.LeylineClient.createServiceAccountApiKey | LeylineClient.createServiceAccountApiKey} issues one.
  *
  * Returned once, by {@link __client.LeylineClient.createServiceAccountApiKey | LeylineClient.createServiceAccountApiKey}, and never again. Treat it like a
  * password: store it somewhere secrets belong, and keep it out of source
@@ -153,7 +180,7 @@ export const AuditActorType = {
    */
   USER: "user",
   /**
-   * A retired API key principal, retained for historical records and deletion.
+   * An API key that acted as a principal before service accounts.
    */
   API_KEY: "apiKey",
   /**
@@ -1116,6 +1143,12 @@ export const ConflictExceptionReason = {
    */
   MATERIALIZATION_PENDING: "materializationPending",
   /**
+   * The graph needs compaction before it can publish more changes.
+   * This request changed nothing. Follow `Retry-After` and repeat the
+   * request with identical inputs and the original `clientToken`.
+   */
+  COMPACTION_PENDING: "compactionPending",
+  /**
    * The write may have committed, but its outcome could not be confirmed.
    * Retry the identical request with its original clientToken after
    * Retry-After. This is not proof that the write failed: if it committed,
@@ -1448,7 +1481,7 @@ export interface CreateGraphBackupInput {
    */
   sourceGraphId: GraphId;
   /**
-   * When the backup becomes unavailable for new restores. Absent for no automatic expiry. {@link __client.LeylineClient.updateGraphBackup | LeylineClient.updateGraphBackup} changes it.
+   * The expiration requested when creating a backup. Omit for no automatic expiry.
    */
   expiresAt?: DateTime;
   /**
@@ -1499,6 +1532,9 @@ export interface CreateGraphBackupScheduleInput {
    * How often to create a backup.
    */
   frequency: GraphBackupFrequency;
+  /**
+   * Each backup's retention period, measured in whole seconds from its start.
+   */
   retentionSeconds: BackupScheduleRetentionInputSeconds;
   /**
    * Extra regions to copy each future backup to.
@@ -1942,7 +1978,8 @@ export interface CsvOptions {
  * You create a role in your account that trusts Leyline's connector
  * principal and can write under the prefix. The role is assumed when the
  * export starts, so {@link __client.LeylineClient.startExport | LeylineClient.startExport} reports an inaccessible destination as a
- * failed export with a `failureReason`.
+ * failed export with a `failureReason`. Use {@link __client.LeylineClient.testExportDestination | LeylineClient.testExportDestination} to
+ * check the role and permissions before starting an export.
  */
 export interface CustomerS3ExportDestination {
   /**
@@ -2068,7 +2105,7 @@ export interface DeleteIndexInput {
 
 export interface DeleteIndexOutput {
   /**
-   * A bound a later read can pass as `readView.atLeastGeneration` to see the drop.
+   * The generation of the committed snapshot.
    */
   generation: GraphGeneration;
 }
@@ -2132,7 +2169,8 @@ export interface DeleteRoleBindingInput {
    */
   scopeType: RoleScopeType;
   /**
-   * The scope's identifier, or * for allGraphs and allHistories.
+   * The organization ID for `organization`, the graph ID for `graph`,
+   * the history ID for `history`, or `*` for `allGraphs` and `allHistories`.
    */
   scopeId: RoleScopeId;
   /**
@@ -2328,18 +2366,24 @@ export interface ExecuteQueryInput {
    */
   executionMode?: QueryExecutionMode;
   /**
-   * Request cursor-based pagination for a compatible ordered read.
+   * Request cursor-based pagination for an indexed node read or a single-hop
+   * read anchored by a node's `{key: ...}`.
    *
-   * `keyset` requires one to four stored properties in `ORDER BY`,
-   * no `SKIP`. `LIMIT`, when present, caps the total rows across all pages.
-   * `pageSize` sets the maximum rows in each page. Missing property values sort
-   * last in ascending order and first in descending order. Use
-   * `IS NOT NULL` to exclude them.
+   * `LIMIT`, when present, caps the total rows across all pages.
+   * `pageSize` sets the maximum rows per page. Keyset reads require no `SKIP`.
+   * Node reads order by one to four stored properties. A single-hop read
+   * without `ORDER BY` pages in snapshot storage order across all matching
+   * relationship types. A directed hop of one named type can also order by
+   * one stored property of its neighbor.
    *
-   * A single-property order requires a ready index scoped to the query's
-   * node label. Multiple properties require a ready index with the exact
-   * property order and directions. Unsupported queries return a validation
-   * error. A response includes `nextToken` only when another page exists.
+   * A property order requires a ready index scoped to a label required by
+   * the ordered node pattern, with the exact order and directions for
+   * multiple properties. A neighbor index also requires tuple seek metadata.
+   * Null and missing values sort last ascending and first descending.
+   * Use `IS NOT NULL` to exclude them.
+   * Unsupported queries return a validation error. A single-hop page can
+   * be short or empty while `nextToken` is present. Continue until the token
+   * is absent.
    */
   paginationMode?: QueryPaginationMode;
   /**
@@ -2422,11 +2466,10 @@ export interface ExecuteQueryOutput {
    */
   executionMode: QueryExecutionMode;
   /**
-   * Continue after the last row in this page.
+   * Continue after the candidates examined for this page.
    *
-   * Present only for a `keyset` request when another page exists at the
-   * pinned generation within the query LIMIT. Omitted when LIMIT is
-   * reached or the snapshot has no more rows.
+   * Present only for a `keyset` request when more candidates may remain
+   * at the pinned generation and `LIMIT` has not been reached.
    */
   nextToken?: NextToken;
   /**
@@ -2485,6 +2528,101 @@ export type ExportDestination =
       s3: CustomerS3ExportDestination; $unknown?: never;
     }
   | (UnknownUnion & { s3?: never; });
+
+/**
+ * Whether the export test had the access it needed.
+ */
+export type ExportDestinationAccessible = boolean;
+
+/**
+ * Why the export destination test did not pass.
+ * This enum is open: new values can be added, so keep a value you do not know.
+ */
+export const ExportDestinationTestFailureReason = {
+  /**
+   * Leyline could not use its export connector. Retry later.
+   */
+  CONNECTOR_UNAVAILABLE: "connectorUnavailable",
+  /**
+   * The customer role refused the connector.
+   */
+  ROLE_NOT_ASSUMABLE: "roleNotAssumable",
+  /**
+   * The customer role must require the organization's external id.
+   */
+  EXTERNAL_ID_NOT_REQUIRED: "externalIdNotRequired",
+  /**
+   * The role is missing permission on the export folder.
+   */
+  DESTINATION_ACCESS_DENIED: "destinationAccessDenied",
+  /**
+   * The role could not use the bucket's encryption key.
+   */
+  KMS_ACCESS_DENIED: "kmsAccessDenied",
+  /**
+   * The S3 bucket does not exist.
+   */
+  DESTINATION_BUCKET_NOT_FOUND: "destinationBucketNotFound",
+  /**
+   * The bucket is outside the graph's home region.
+   */
+  DESTINATION_REGION_MISMATCH: "destinationRegionMismatch",
+  /**
+   * The temporary export folder already contains a start marker. Retry to use a new folder.
+   */
+  FOLDER_IN_USE: "folderInUse",
+  /**
+   * The check ran out of time. Retry it.
+   */
+  TIMED_OUT: "timedOut",
+  /**
+   * The check could not complete. Retry it.
+   */
+  INTERNAL_ERROR: "internalError",
+} as const;
+/**
+ * Why the export destination test did not pass.
+ * This enum is open: new values can be added, so keep a value you do not know.
+ */
+export type ExportDestinationTestFailureReason = (typeof ExportDestinationTestFailureReason)[keyof typeof ExportDestinationTestFailureReason];
+
+/**
+ * Where the export destination test stopped.
+ * This enum is open: new values can be added, so keep a value you do not know.
+ */
+export const ExportDestinationTestStep = {
+  /**
+   * Assume the customer role with the organization's external id.
+   */
+  ASSUME_ROLE: "assumeRole",
+  /**
+   * List the temporary export folder.
+   */
+  LIST_FOLDER: "listFolder",
+  /**
+   * Start a multipart upload.
+   */
+  BEGIN_UPLOAD: "beginUpload",
+  /**
+   * Upload the probe part.
+   */
+  UPLOAD_PART: "uploadPart",
+  /**
+   * Abort the temporary upload.
+   */
+  ABORT_UPLOAD: "abortUpload",
+} as const;
+/**
+ * Where the export destination test stopped.
+ * This enum is open: new values can be added, so keep a value you do not know.
+ */
+export type ExportDestinationTestStep = (typeof ExportDestinationTestStep)[keyof typeof ExportDestinationTestStep];
+
+/**
+ * A description of what the format could not encode. It can name a property
+ * or value kind, and does not include the property value or record identity.
+ */
+export type ExportFailureDetail = string;
 
 /**
  * Why an export failed.
@@ -2582,9 +2720,26 @@ export interface ExportJobData {
    */
   progress?: ExportCounts;
   /**
+   * The stable totals for `progress`. Present once the export has pinned
+   * its snapshot. Older jobs may omit them.
+   */
+  snapshotCounts?: ExportSnapshotCounts;
+  /**
    * Why the export failed. Present only with `failed`.
    */
   failureReason?: ExportFailureReason;
+  /**
+   * What could not be encoded, when `failureReason` is `unsupportedValue`
+   * and the worker recorded a detail.
+   */
+  failureDetail?: ExportFailureDetail;
+  /**
+   * Bytes charged on the `export.bytes` meter. Present on finished exports.
+   * A completed export is charged for the pinned snapshot's stored size.
+   * A cancelled export or customer-caused failure is charged for its finished
+   * share of that size. An export with no charge reports zero.
+   */
+  billedBytes?: ByteCount;
   /**
    * What was written. Present only with `done`.
    */
@@ -2626,6 +2781,20 @@ export interface ExportResult {
    * Bytes written to the destination, parts and manifest together.
    */
   bytesWritten: ByteCount;
+}
+
+/**
+ * The number of records in the snapshot an export pinned at start.
+ */
+export interface ExportSnapshotCounts {
+  /**
+   * Nodes in the pinned snapshot.
+   */
+  nodes: Count;
+  /**
+   * Edges in the pinned snapshot.
+   */
+  edges: Count;
 }
 
 /**
@@ -3082,8 +3251,8 @@ export interface GetImportConnectorOutput {
    */
   trustPolicy: IamPolicyJson;
   /**
-   * A permissions policy granting the listing and reads an import
-   * needs, with `BUCKET` and `PREFIX` placeholders, as JSON.
+   * A permissions policy granting the S3 actions an import needs,
+   * with `BUCKET` and `PREFIX` placeholders, as JSON.
    */
   readPolicy: IamPolicyJson;
 }
@@ -3460,7 +3629,8 @@ export interface GraphBackupData {
    */
   completedAt?: DateTime;
   /**
-   * When the backup becomes unavailable for new restores. Absent for no automatic expiry. {@link __client.LeylineClient.updateGraphBackup | LeylineClient.updateGraphBackup} changes it.
+   * When the backup becomes unavailable for new restores. Absent for no
+   * automatic expiry. Use {@link __client.LeylineClient.updateGraphBackup | LeylineClient.updateGraphBackup} to change the expiration.
    */
   expiresAt?: DateTime;
   /**
@@ -4046,7 +4216,8 @@ export interface GraphBackupSummary {
    */
   completedAt?: DateTime;
   /**
-   * When the backup becomes unavailable for new restores. Absent for no automatic expiry. {@link __client.LeylineClient.updateGraphBackup | LeylineClient.updateGraphBackup} changes it.
+   * When the backup becomes unavailable for new restores. Absent for no
+   * automatic expiry. Use {@link __client.LeylineClient.updateGraphBackup | LeylineClient.updateGraphBackup} to change the expiration.
    */
   expiresAt?: DateTime;
   /**
@@ -5806,6 +5977,57 @@ export const ImportSourceFailureReason = {
 export type ImportSourceFailureReason = (typeof ImportSourceFailureReason)[keyof typeof ImportSourceFailureReason];
 
 /**
+ * The outcome of sampling the first nonempty object under an import prefix.
+ * This enum is open: new values can be added, so keep a value you do not know.
+ */
+export const ImportSourceObjectProbeStatus = {
+  /**
+   * The object could be read and its first text line decoded as UTF-8,
+   * after gzip decompression for a `.gz` key. This result applies only to
+   * the opening sample of this one object.
+   */
+  SAMPLE_READABLE: "sampleReadable",
+  /**
+   * Add a nonempty object under the prefix and test again.
+   */
+  EMPTY: "empty",
+  /**
+   * Check `s3:GetObject` access. For SSE-KMS, check the role's permissions
+   * and the key policy. A shorter prefix leaves more room for the KMS
+   * permissions in the session policy. S3 can also deny a read if the
+   * object disappeared. List the prefix again before changing permissions.
+   */
+  READ_DENIED: "readDenied",
+  /**
+   * The listed object disappeared or changed before it could be sampled.
+   * List it again and retry.
+   */
+  OBJECT_CHANGED: "objectChanged",
+  /**
+   * The sample could not be fetched. Check the AWS error code if present.
+   */
+  READ_FAILED: "readFailed",
+  /**
+   * The read did not finish in the probe's time budget. Retry the test.
+   */
+  TIMED_OUT: "timedOut",
+  /**
+   * The sampled gzip stream is damaged, or the sample has no readable
+   * first text line. Check the file and its compression.
+   */
+  INVALID_FORMAT: "invalidFormat",
+  /**
+   * The probe reached its byte limit before it could check the first line.
+   */
+  SAMPLE_LIMIT_REACHED: "sampleLimitReached",
+} as const;
+/**
+ * The outcome of sampling the first nonempty object under an import prefix.
+ * This enum is open: new values can be added, so keep a value you do not know.
+ */
+export type ImportSourceObjectProbeStatus = (typeof ImportSourceObjectProbeStatus)[keyof typeof ImportSourceObjectProbeStatus];
+
+/**
  * An import's source as it stands now. Same variants as {@link ImportSource}.
  */
 export type ImportSourceState =
@@ -5866,7 +6088,7 @@ export type ImportStatus = (typeof ImportStatus)[keyof typeof ImportStatus];
  */
 export interface ImportSummary {
   /**
-   * The import job identifier.
+   * The service-assigned import identifier.
    */
   id: ImportId;
   /**
@@ -5878,11 +6100,11 @@ export interface ImportSummary {
    */
   status: ImportStatus;
   /**
-   * The current stage. Present only while `running`.
+   * The stage of a running import. Present only while `running`.
    */
   phase?: ImportPhase;
   /**
-   * The failure category, for a failed import.
+   * Why the import failed, if applicable.
    */
   failureReason?: ImportFailureReason;
   /**
@@ -5972,7 +6194,7 @@ export interface ImportUpload {
 /**
  * How far along a running index build is.
  *
- * Present only while `state` is `creating`. Reported as a named stage rather
+ * Present only while `status` is `creating`. Reported as a named stage rather
  * than a percentage, because a percentage would imply more precision than
  * exists — except during `build`, which reports real counts.
  *
@@ -5995,7 +6217,7 @@ export const IndexBuildPhase = {
 /**
  * How far along a running index build is.
  *
- * Present only while `state` is `creating`. Reported as a named stage rather
+ * Present only while `status` is `creating`. Reported as a named stage rather
  * than a percentage, because a percentage would imply more precision than
  * exists — except during `build`, which reports real counts.
  *
@@ -6229,11 +6451,11 @@ export type IndexType = (typeof IndexType)[keyof typeof IndexType];
  */
 export interface IndexUsage {
   /**
-   * Which index.
+   * The index name chosen at creation.
    */
   id: IndexId;
   /**
-   * How much it occupied, in bytes.
+   * The recorded daily storage in bytes.
    */
   sizeBytes: ByteCount;
 }
@@ -6252,7 +6474,8 @@ export interface InvitationAssignment {
    */
   scopeType: RoleScopeType;
   /**
-   * The scope's identifier, or * for allGraphs and allHistories.
+   * The organization ID for `organization`, the graph ID for `graph`,
+   * the history ID for `history`, or `*` for `allGraphs` and `allHistories`.
    */
   scopeId: RoleScopeId;
   /**
@@ -6543,6 +6766,36 @@ export interface LimitRefusals {
    * The requests it refused.
    */
   count: Count;
+}
+
+export interface ListActiveExportsInput {
+  /**
+   * The organization that owns the requested resources.
+   */
+  organizationId: OrganizationId;
+  /**
+   * The region whose export slots to list.
+   */
+  homeRegion: GraphHomeRegion;
+  /**
+   * The page token from the previous response.
+   */
+  nextToken?: NextToken;
+  /**
+   * The maximum number of active slots considered for this page. Defaults to 100.
+   */
+  maxResults?: MaxResults;
+}
+
+export interface ListActiveExportsOutput {
+  /**
+   * The exports you can access that hold slots on this page.
+   */
+  exports: ActiveExportSlotList;
+  /**
+   * Continue with this token until it is absent.
+   */
+  nextToken?: NextToken;
 }
 
 export interface ListBusiestGraphsInput {
@@ -7221,7 +7474,8 @@ export interface ListRoleBindingsInput {
    */
   principalType?: PrincipalType;
   /**
-   * The user or API key identifier. Supply principalType with it.
+   * The principal identifier, typically a user or service account.
+   * Supply `principalType` with it.
    */
   principalId?: PrincipalId;
   /**
@@ -8056,9 +8310,11 @@ export interface OrganizationData {
    */
   name: OrganizationName;
   /**
-   * The organization's home: the region that keeps its members, keys,
-   * invitations and settings, and where a new graph lives when its
-   * creation names no `homeRegion`. Chosen at creation. See {@link __client.LeylineClient.listRegions | LeylineClient.listRegions}.
+   * The default region for new graphs. At this home, Leyline writes changes
+   * to the organization's own records, including members, role bindings,
+   * service accounts, keys, invitations and settings. These records
+   * replicate to every serving region. Each graph's data lives in that
+   * graph's own home region. See {@link __client.LeylineClient.listRegions | LeylineClient.listRegions}.
    */
   homeRegion: GraphHomeRegion;
   /**
@@ -8125,8 +8381,12 @@ export const OrganizationStatus = {
    * {@link __client.LeylineClient.deleteServiceAccountApiKeyExpiration | LeylineClient.deleteServiceAccountApiKeyExpiration}, {@link __client.LeylineClient.deleteServiceAccountApiKey | LeylineClient.deleteServiceAccountApiKey}, {@link __client.LeylineClient.deleteServiceAccount | LeylineClient.deleteServiceAccount}, and,
    * for reading what happened while suspended, {@link __client.LeylineClient.startAuditSearch | LeylineClient.startAuditSearch}.
    *
-   * Work already accepted can finish. Scheduled backups and history capture
-   * stop until reinstatement. An exhausted balance or prolonged inactivity
+   * Serving regions enforce suspension when they observe the change.
+   * A request already authorized can complete, and accepted jobs can finish.
+   * Some management changes also check the current status at the
+   * organization's home before writing.
+   * Scheduled backups and history capture stop until reinstatement.
+   * An exhausted balance or prolonged inactivity
    * can cause suspension; adding credit can reinstate an organization
    * suspended for those reasons. Other suspensions require support.
    */
@@ -8171,9 +8431,9 @@ export interface PathValue {
 }
 
 /**
- * Identifies a person ({@link UserId}), an API key ({@link ApiKeyId}), or a service
- * account ({@link ServiceAccountId}). Treat it as opaque; the member that holds it
- * says which kind it is.
+ * Identifies a person ({@link UserId}) or a service account ({@link ServiceAccountId}).
+ * Historical references may identify a retired API key ({@link ApiKeyId}). Treat
+ * the identifier as opaque.
  */
 export type PrincipalId = string;
 
@@ -8223,6 +8483,11 @@ export type PrincipalType = (typeof PrincipalType)[keyof typeof PrincipalType];
  * No more than there are principal types.
  */
 export type PrincipalTypeList = PrincipalType[];
+
+/**
+ * Whether to request a sample read after listing an S3 import source.
+ */
+export type ProbeImportSourceObject = boolean;
 
 /**
  * The name of a property on a node or edge.
@@ -8387,7 +8652,8 @@ export interface PutRoleBindingInput {
    */
   scopeType: RoleScopeType;
   /**
-   * The scope's identifier, or * for allGraphs and allHistories.
+   * The organization ID for `organization`, the graph ID for `graph`,
+   * the history ID for `history`, or `*` for `allGraphs` and `allHistories`.
    */
   scopeId: RoleScopeId;
   /**
@@ -9906,8 +10172,8 @@ export const Role = {
    */
   OWNER: "owner",
   /**
-   * Manage members, API keys and non-privileged role bindings; read the
-   * organization's settings.
+   * Manage members, API keys, service accounts and non-privileged role
+   * bindings. Read the organization's settings.
    */
   ACCESS_ADMIN: "accessAdmin",
   /**
@@ -10009,7 +10275,8 @@ export interface RoleBindingData {
    */
   scopeType: RoleScopeType;
   /**
-   * The scope's identifier, or * for allGraphs and allHistories.
+   * The organization ID for `organization`, the graph ID for `graph`,
+   * the history ID for `history`, or `*` for `allGraphs` and `allHistories`.
    */
   scopeId: RoleScopeId;
   /**
@@ -10129,8 +10396,10 @@ export interface RoleSummary {
    */
   assignableBy: RoleAssigner;
   /**
-   * Actions granted by this role, using the same names as `allowedActions`
-   * in capability discovery.
+   * Actions this role can grant across its supported scopes, using the same
+   * names as `allowedActions` in capability discovery. The action's target
+   * must be within the binding's scope. For example, `graphAdmin` grants
+   * `graph:create` only when bound at `allGraphs` scope.
    */
   actions: AuthorizationActionList;
 }
@@ -10853,6 +11122,40 @@ export interface StoppedStatements {
   exceeded: Count;
 }
 
+export interface TestExportDestinationInput {
+  /**
+   * The organization that owns the requested resources.
+   */
+  organizationId: OrganizationId;
+  /**
+   * The service-assigned graph identifier.
+   */
+  graphId: GraphId;
+  /**
+   * The export's bucket, prefix and role configuration.
+   */
+  destination: ExportDestination;
+}
+
+export interface TestExportDestinationOutput {
+  /**
+   * Whether the destination passed every check, including cleanup.
+   */
+  accessible: ExportDestinationAccessible;
+  /**
+   * The step that did not pass, when the destination is inaccessible.
+   */
+  failedStep?: ExportDestinationTestStep;
+  /**
+   * What prevented the check from completing.
+   */
+  failureReason?: ExportDestinationTestFailureReason;
+  /**
+   * The error code AWS returned, when available.
+   */
+  awsErrorCode?: AwsErrorCode;
+}
+
 export interface TestImportSourceInput {
   /**
    * The organization whose resources this request addresses.
@@ -10867,15 +11170,20 @@ export interface TestImportSourceInput {
    * chosen one.
    */
   graphId?: GraphId;
+  /**
+   * Read a bounded sample from one discovered object. Defaults to false.
+   */
+  probeObject?: ProbeImportSourceObject;
 }
 
 export interface TestImportSourceOutput {
   /**
-   * Whether the source can be read as configured.
+   * Whether the listing succeeded and, if requested, the object probe
+   * returned `sampleReadable`. An empty listing has no object to probe.
    */
   accessible: SourceAccessible;
   /**
-   * What is under the prefix, when accessible.
+   * What is under the prefix, when listing succeeds.
    */
   discovered?: ImportDiscovery;
   /**
@@ -10883,15 +11191,19 @@ export interface TestImportSourceOutput {
    */
   sampleKeys?: ImportSampleKeys;
   /**
-   * Which step was refused, when the source is not accessible.
+   * Why the role assumption or listing failed.
    */
   failureReason?: ImportSourceFailureReason;
   /**
-   * The error code AWS answered the refused step with, such as
+   * The error code AWS answered the failed step with, such as
    * `AccessDenied` or `NoSuchBucket`, when it gave one. Only ever the
    * code: AWS's message can name accounts other than yours.
    */
   awsErrorCode?: AwsErrorCode;
+  /**
+   * The outcome of the requested object probe after a successful listing.
+   */
+  objectProbeStatus?: ImportSourceObjectProbeStatus;
 }
 
 /**
@@ -10986,6 +11298,9 @@ export interface UpdateGraphBackupScheduleInput {
    * How often to create a backup.
    */
   frequency?: GraphBackupFrequency;
+  /**
+   * The retention for future backups. Omit to keep the current duration.
+   */
   retentionSeconds?: BackupScheduleRetentionInputSeconds;
   /**
    * Omission keeps the current selection; \[] removes future copies.

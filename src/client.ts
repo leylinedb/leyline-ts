@@ -16,8 +16,14 @@ import * as spec from "./schemas.js";
  * belong to the signed-in user.
  *
  * **Authentication.** Send a bearer token: a user session token or an API key
- * created with {@link LeylineClient.createServiceAccountApiKey}. Assign access to the service account with
- * {@link LeylineClient.putRoleBinding}. Sender-signed webhooks use their own authentication.
+ * created with {@link LeylineClient.createServiceAccountApiKey}, as `Authorization: Bearer <token>`.
+ * Assign access to the service account with {@link LeylineClient.putRoleBinding}. An API key
+ * authenticates as that account. See {@link LeylineClient.listRoles} for its eligible roles and
+ * scopes, and the Authorization section of each operation for its requirements.
+ * Operations that manage members, invitations, role bindings, service accounts
+ * and keys require a user with `owner` or `accessAdmin`.
+ * Only users can hold `owner`, `accessAdmin` and `auditAdmin`. Sender-signed
+ * webhooks use their own authentication.
  *
  * **API release.** Send the release you were built against in the
  * `Leyline-Version` header on every request. A request without it, or naming
@@ -510,7 +516,10 @@ export class LeylineClient {
    * Reuse the same `clientToken` and inputs to retrieve the original
    * organization for at least eight hours after creation. Creating an organization
    * consumes the user's `user.organizations` quota; invited memberships do
-   * not. Deleting an organization frees its slot.
+   * not. A user's personal organization already consumes their initial
+   * organization quota slot, so creating another organization is refused with
+   * `ServiceQuotaExceededException` until the quota is raised. A new organization
+   * gets no free allowance of its own. Deleting an organization frees its slot.
    *
    * Requires no permission. Any signed-in, verified user may create an organization (the handler refuses API keys and unverified users); its creator becomes its owner.
    *
@@ -798,7 +807,12 @@ export class LeylineClient {
    * Any active member may remove themselves, signed in as that user: leaving
    * is not a management action. An API key cannot leave on its user's behalf.
    *
-   * Cached authorization decisions may continue to grant access until refreshed.
+   * Removal is not immediate. A request already authorized can complete, and
+   * cached authorization decisions may continue to grant reads until refreshed.
+   * A management change is decided fresh, so the removed person's next one is
+   * refused.
+   * New graph data writes may still be accepted briefly on a sandbox
+   * that already authorized one.
    * Existing role bindings become inactive but remain available for explicit
    * review and cleanup; the person cannot return, by {@link LeylineClient.putMember} or by
    * accepting an invitation, until those bindings are deleted. Anything they
@@ -853,8 +867,8 @@ export class LeylineClient {
 
   /**
    * Delete the organization's credential admission rules.
-   * Existing keys keep their expiry until it is next edited. The lifetime cap
-   * is measured from creation and covers account and account-less keys.
+   * Existing service-account keys keep their expiry. Future key creation and
+   * expiry edits proceed without the removed lifetime cap.
    * Only these credential rules change; unknown future sections are retained.
    * Recently recovered callers cannot change policy.
    *
@@ -877,6 +891,13 @@ export class LeylineClient {
    *
    * Deleting a binding that is absent succeeds, including a repeat after a lost
    * response, whatever revision it names. The last owner cannot be removed.
+   *
+   * Removing a binding is not immediate. A request already authorized can
+   * complete, and cached authorization decisions may continue to grant reads
+   * until refreshed. A management change is decided fresh, so the principal's
+   * next one under the removed roles is refused.
+   * New graph data writes may still be accepted briefly on a sandbox
+   * that already authorized one.
    *
    * To avoid removing roles another change granted, send the binding's `revision`
    * from {@link LeylineClient.listRoleBindings} or an earlier change. A binding that exists at
@@ -925,6 +946,14 @@ export class LeylineClient {
   /**
    * Permanently revoke this account credential. Repeating a deletion succeeds.
    * A key belonging to another account is not found.
+   *
+   * Revocation is not immediate. The key can keep authenticating for a short
+   * time, a request already authorized can complete, and a sandbox may keep
+   * serving a read from a cached decision until it refreshes it. A mutation is
+   * decided fresh, so the next management change attempted with this key is
+   * refused.
+   * New graph data writes may still be accepted briefly on a sandbox
+   * that already authorized one.
    *
    * Granted by `owner` or `accessAdmin` at `organization`.
    *
@@ -1037,9 +1066,9 @@ export class LeylineClient {
    * limit. {@link __errors.ThrottlingException | ThrottlingException} can include
    * `graph.syncWriteRequestRate`. Follow `Retry-After` and back off with
    * jitter. Queued writes are not subject to this limit.
-   * {@link __errors.ConflictException | ConflictException} with `materializationPending` means the graph is
-   * temporarily unable to accept more synchronous writes. Wait as directed and
-   * retry with the original token and inputs.
+   * {@link __errors.ConflictException | ConflictException} with `materializationPending` or `compactionPending`
+   * means the graph needs to finish background maintenance before this write
+   * can commit. Wait as directed and retry with the original token and inputs.
    *
    * The request body is limited to 1 MiB. Keep synchronous changes within
    * 8 MiB of encoded data and 1,000 touched nodes or relationships. Larger
@@ -1473,6 +1502,12 @@ export class LeylineClient {
    * prefix `people/`, write `people`. Import sources ignore those slashes too,
    * so `people/` and `people` name the same objects.
    *
+   * For SSE-KMS objects, also grant the role `kms:Decrypt` and
+   * `kms:GenerateDataKey` on the encryption key ARN. Restrict the grant with
+   * `kms:ViaService` set to the S3 service in the bucket's region, such as
+   * `s3.us-east-1.amazonaws.com`, and allow the role to use the key in its key
+   * policy.
+   *
    * Requires no permission. Requires permission to read at least one of the organization's graphs, through a role on that graph or on all graphs. Every role that can import into a graph can read it. The response is the same for every graph.
    *
    * Input: GetImportConnectorInput.
@@ -1575,8 +1610,8 @@ export class LeylineClient {
 
   /**
    * Get the organization's credential admission rules.
-   * Existing keys keep their expiry until it is next edited. The lifetime cap
-   * is measured from creation and covers account and account-less keys.
+   * The cap measures each service-account key's lifetime from creation.
+   * Existing keys keep their expiry until it is next edited.
    *
    * Granted by `owner` or `accessAdmin` at `organization`.
    *
@@ -1716,6 +1751,37 @@ export class LeylineClient {
    */
   getWrite(input: m.GetWriteInput, options?: RequestOptions): Promise<m.GetWriteOutput> {
     return this.#transport.send(spec.GetWrite, input, options);
+  }
+
+  /**
+   * List the running exports holding slots for this organization in one region.
+   * Use the graph's home region when {@link LeylineClient.startExport} reports
+   * `organization.activeExports`. The default page size is 100 slots. Results
+   * are in slot order. A page can be shorter than `maxResults` or empty while
+   * it has a `nextToken`.
+   * The listing can change as exports start and finish. An export started
+   * before slot details were recorded can be absent. During a regional release,
+   * an earlier home can cause {@link __errors.ServiceUnavailableException | ServiceUnavailableException}. Retry after the delay.
+   *
+   * Requires no permission. Requires permission to export at least one graph in the organization. Returns only slots held by exports from graphs you can export.
+   *
+   * Input: ListActiveExportsInput.
+   *
+   * Returns: ListActiveExportsOutput.
+   *
+   * Modeled errors: ConflictException, ServiceUnavailableException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
+   *
+   * This operation is safe to retry under the configured retry policy.
+   *
+   * Returns one page. Pagination helpers follow nextToken until it is absent or empty, and reject repeated tokens.
+   */
+  listActiveExports(input: m.ListActiveExportsInput, options?: RequestOptions): Promise<m.ListActiveExportsOutput> {
+    return this.#transport.send(spec.ListActiveExports, input, options);
+  }
+
+  /** Every page of ListActiveExports, following `nextToken` until absent or empty; rejects repeated tokens. Input is snapshotted. */
+  paginateListActiveExports(input: m.ListActiveExportsInput, options?: RequestOptions): AsyncGenerator<m.ListActiveExportsOutput, void, undefined> {
+    return paginate(page => this.listActiveExports(page, options), input, "nextToken", ["nextToken"]);
   }
 
   /**
@@ -2252,13 +2318,13 @@ export class LeylineClient {
    * This is the catalogue a client builds a region picker from, so a region
    * added to Leyline appears without a client change. It is the same for every
    * caller and needs no organization: it says where graphs can live and where
-   * the control plane runs, not where any particular graph is. A graph's own
-   * region is its `homeRegion`; an organization's is its `homeRegion` too, the
-   * default for the graphs it creates.
+   * the control plane runs. Read a graph's `homeRegion` for its data location.
+   * An organization's `homeRegion` sets the default for new graphs and is the
+   * region that writes changes to its records. Those records replicate to
+   * every serving region.
    *
    * Every response from this API also carries an `x-leyline-region` header
-   * naming the region that produced it, so residency can be verified per
-   * request rather than inferred.
+   * naming the region that produced it.
    *
    * Regions are returned with the control region first.
    *
@@ -2320,11 +2386,10 @@ export class LeylineClient {
   /**
    * List the roles a binding may carry, with what each one permits.
    *
-   * This is the catalogue a client builds a role picker from, so a role added
-   * to Leyline appears without a client change. It is the same for every
-   * principal of the organization: it says which roles exist and how they may
-   * be bound, not which roles the caller holds or may grant. Read bindings
-   * with {@link LeylineClient.listRoleBindings}.
+   * Active organization members and service accounts can read the catalogue.
+   * Clients can use it to build a role picker that includes newly added roles.
+   * Each entry describes where the role can be bound and who can hold or
+   * assign it. Read assigned roles with {@link LeylineClient.listRoleBindings}.
    *
    * Roles are returned in the order the product presents them: administration
    * first, then graph roles by decreasing authority, then the read-mostly
@@ -2332,7 +2397,7 @@ export class LeylineClient {
    *
    * The default page size is 100 results.
    *
-   * Requires no permission. Requires organization membership. The role catalog is the same for every organization.
+   * Requires no permission. Requires active standing in the organization as a member or service account. The role catalogue is the same for every organization.
    *
    * Input: ListRolesInput.
    *
@@ -2568,6 +2633,13 @@ export class LeylineClient {
    * those bindings are deleted; the refusal is a `ConflictException` with the
    * reason `staleMemberBindings`.
    *
+   * Suspending or removing a member is not immediate. A request already
+   * authorized can complete, and cached authorization decisions may continue to
+   * grant reads until refreshed. A management change is decided fresh, so the
+   * member's next one is refused.
+   * New graph data writes may still be accepted briefly on a sandbox
+   * that already authorized one.
+   *
    * Sending the same request twice leaves the same result, so it is safe to
    * retry. Membership decides whether someone can see the organization at all;
    * assign their roles separately with {@link LeylineClient.putRoleBinding}.
@@ -2588,8 +2660,9 @@ export class LeylineClient {
 
   /**
    * Put the organization's credential admission rules.
-   * Existing keys keep their expiry until it is next edited. The lifetime cap
-   * is measured from creation and covers account and account-less keys.
+   * The cap measures each service-account key's lifetime from creation.
+   * Setting or tightening the cap leaves existing expiries in place. An edited
+   * expiry must satisfy the current cap, even for keys issued before the policy.
    * Only these credential rules change; unknown future sections are retained.
    * Recently recovered callers cannot change policy.
    *
@@ -2621,6 +2694,13 @@ export class LeylineClient {
    *
    * An owner is required to add or remove `owner`, `accessAdmin` or `auditAdmin`;
    * an access admin may manage every other role.
+   *
+   * Removing a role takes effect, but not immediately. A request already
+   * authorized can complete, and cached authorization decisions may continue to
+   * grant reads until refreshed. A management change is decided fresh, so the
+   * principal's next one under a removed role is refused.
+   * New graph data writes may still be accepted briefly on a sandbox
+   * that already authorized one.
    *
    * New bindings may name only users or service accounts. A retired `apiKey`
    * principal is refused with `ValidationException`, reason `fieldValidationFailed`,
@@ -2781,7 +2861,9 @@ export class LeylineClient {
    * Moves the job to `running` and begins reading the graph. An organization
    * may have only so many exports running at once; a start past that is
    * refused with {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}, and succeeds once one has
-   * finished, failed or been cancelled. Poll {@link LeylineClient.getExport} to follow it.
+   * finished, failed or been cancelled. Call {@link LeylineClient.listActiveExports} for the graph's
+   * home region to see which exports are holding slots. Poll {@link LeylineClient.getExport} to
+   * follow the export.
    *
    * Only a `pendingStart` job can start. Repeat the same `clientToken` to
    * replay a lost response without starting a second export.
@@ -2864,12 +2946,38 @@ export class LeylineClient {
   }
 
   /**
+   * Check that Leyline can write to an S3 destination before starting an export.
+   * The bucket must be in the graph's home region. Leyline assumes the role
+   * with your organization's external id, lists a temporary export folder,
+   * stages a multipart part at a representative node-part key using the
+   * bucket's default encryption, and aborts it. The test creates no export job
+   * or completed object. A successful check verifies staging and abort. Policy
+   * conditions on completed objects still apply to the export. Check those
+   * conditions and permissions for the node and edge parts, `_started`, and
+   * `manifest.json`. An interrupted write or a
+   * refused abort can leave an unfinished upload. Configure S3 lifecycle to
+   * abort incomplete multipart uploads under the export prefix.
+   *
+   * Granted by `graphAdmin` at `allGraphs` or `graph`.
+   *
+   * Input: TestExportDestinationInput.
+   *
+   * Returns: TestExportDestinationOutput.
+   *
+   * Modeled errors: ConflictException, ResourceNotFoundException, ValidationException, AccessDeniedException, InternalServerException, ThrottlingException. Transport, timeout and decoding failures can also occur.
+   */
+  testExportDestination(input: m.TestExportDestinationInput, options?: RequestOptions): Promise<m.TestExportDestinationOutput> {
+    return this.#transport.send(spec.TestExportDestination, input, options);
+  }
+
+  /**
    * Check that Leyline can read an S3 source before you reserve an import
    * against it.
    *
-   * Assumes the role, lists the prefix and reports what it found — or
-   * exactly which step was refused, so the fix is in the response rather
-   * than in a guess. Nothing is read beyond the listing.
+   * Assumes the role and lists the prefix. Set `probeObject` to also read a
+   * sample from the first nonempty object in key order. The sample describes
+   * that object's opening bytes at the time of the test. An import checks its
+   * source again when it runs.
    *
    * Name the graph you will import into as `graphId` when you know it. The
    * graph does not change what the call checks about the source. A `graphId`
@@ -3019,6 +3127,12 @@ export class LeylineClient {
    * Omitted fields keep their values; null clears the description. An update
    * that changes nothing is refused. A stale revision returns versionMismatch;
    * read the account again and reconcile before another update.
+   *
+   * Disabling an account is not immediate. A request already authorized can
+   * complete, and cached authorization decisions may continue to grant reads
+   * until refreshed. A management change is decided fresh, so the account's next
+   * one is refused. New graph data writes may still be accepted briefly on a
+   * sandbox that already authorized one.
    *
    * Granted by `owner` or `accessAdmin` at `organization`.
    *
