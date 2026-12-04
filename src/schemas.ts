@@ -6,6 +6,10 @@ import * as e from "./errors.js";
 
 export const S_AccessDeniedException: Schema = structure(() => ({ requestId: string, message: string }), {  }, ["message"]);
 
+export const S_ActiveExportSlot: Schema = structure(() => ({ graphId: string, exportId: string }), {  }, ["graphId", "exportId"]);
+
+export const S_ActiveExportSlotList: Schema = list(() => S_ActiveExportSlot);
+
 export const S_ActiveImportSummaryList: Schema = list(() => S_ImportSummary);
 
 export const S_Actor: Schema = structure(() => ({ actorType: string, actorId: string, label: string }), {  }, ["actorType", "actorId"]);
@@ -182,9 +186,11 @@ export const S_ExportCounts: Schema = structure(() => ({ nodes: integer(64), edg
 
 export const S_ExportDestination: Schema = union(() => ({ s3: S_CustomerS3ExportDestination }));
 
-export const S_ExportJobData: Schema = structure(() => ({ id: string, status: string, format: string, destination: S_ExportDestination, progress: S_ExportCounts, failureReason: string, result: S_ExportResult, createdAt: timestamp("date-time"), updatedAt: timestamp("date-time") }), {  }, ["id", "status", "format", "destination", "createdAt", "updatedAt"]);
+export const S_ExportJobData: Schema = structure(() => ({ id: string, status: string, format: string, destination: S_ExportDestination, progress: S_ExportCounts, snapshotCounts: S_ExportSnapshotCounts, failureReason: string, failureDetail: string, billedBytes: integer(64), result: S_ExportResult, createdAt: timestamp("date-time"), updatedAt: timestamp("date-time") }), {  }, ["id", "status", "format", "destination", "createdAt", "updatedAt"]);
 
 export const S_ExportResult: Schema = structure(() => ({ manifestKey: string, generation: integer(64), nodes: integer(64), edges: integer(64), bytesWritten: integer(64) }), {  }, ["manifestKey", "generation", "nodes", "edges", "bytesWritten"]);
+
+export const S_ExportSnapshotCounts: Schema = structure(() => ({ nodes: integer(64), edges: integer(64) }), {  }, ["nodes", "edges"]);
 
 export const S_ExportStatuses: Schema = list(() => string);
 
@@ -441,6 +447,10 @@ export const S_JobsFinishedList: Schema = list(() => S_JobsFinished);
 export const S_LimitRefusalList: Schema = list(() => S_LimitRefusals);
 
 export const S_LimitRefusals: Schema = structure(() => ({ quotaCode: string, count: integer(64) }), {  }, ["quotaCode", "count"]);
+
+export const S_ListActiveExportsInput: Schema = structure(() => ({ organizationId: string, homeRegion: string, nextToken: string, maxResults: integer(32) }), {  }, ["organizationId", "homeRegion"]);
+
+export const S_ListActiveExportsOutput: Schema = structure(() => ({ exports: S_ActiveExportSlotList, nextToken: string }), {  }, ["exports"]);
 
 export const S_ListBusiestGraphsInput: Schema = structure(() => ({ organizationId: string, startsAfter: timestamp("date-time"), startsBefore: timestamp("date-time"), sortBy: string, maxResults: integer(32) }), {  }, ["organizationId"]);
 
@@ -738,9 +748,13 @@ export const S_StartImportOutput: Schema = structure(() => ({ import: S_ImportJo
 
 export const S_StoppedStatements: Schema = structure(() => ({ timedOut: integer(64), exceeded: integer(64) }), {  }, ["timedOut", "exceeded"]);
 
-export const S_TestImportSourceInput: Schema = structure(() => ({ organizationId: string, s3Source: S_S3ImportSource, graphId: string }), {  }, ["organizationId", "s3Source"]);
+export const S_TestExportDestinationInput: Schema = structure(() => ({ organizationId: string, graphId: string, destination: S_ExportDestination }), {  }, ["organizationId", "graphId", "destination"]);
 
-export const S_TestImportSourceOutput: Schema = structure(() => ({ accessible: boolean, discovered: S_ImportDiscovery, sampleKeys: S_ImportSampleKeys, failureReason: string, awsErrorCode: string }), {  }, ["accessible"]);
+export const S_TestExportDestinationOutput: Schema = structure(() => ({ accessible: boolean, failedStep: string, failureReason: string, awsErrorCode: string }), {  }, ["accessible"]);
+
+export const S_TestImportSourceInput: Schema = structure(() => ({ organizationId: string, s3Source: S_S3ImportSource, graphId: string, probeObject: boolean }), {  }, ["organizationId", "s3Source"]);
+
+export const S_TestImportSourceOutput: Schema = structure(() => ({ accessible: boolean, discovered: S_ImportDiscovery, sampleKeys: S_ImportSampleKeys, failureReason: string, awsErrorCode: string, objectProbeStatus: string }), {  }, ["accessible"]);
 
 export const S_ThrottlingException: Schema = structure(() => ({ requestId: string, message: string, quotaCode: string, retryAfterSeconds: integer(32) }), {  }, ["message"]);
 
@@ -1621,6 +1635,20 @@ export const GetWrite: OperationSpec = {
   retrySafe: true,
 };
 
+export const ListActiveExports: OperationSpec = {
+  name: "ListActiveExports",
+  method: "GET",
+  bearer: true,
+  apiVersion: "2026-09-04",
+  apiVersionHeader: "Leyline-Version",
+  path: ["v1", "organizations", { label: "organizationId" }, "regions", { label: "homeRegion" }, "active-exports"],
+  input: S_ListActiveExportsInput,
+  query: [["nextToken", "nextToken"], ["maxResults", "maxResults", integer(32)]],
+  output: { body: true, schema: S_ListActiveExportsOutput },
+  errors: ["ConflictException", "ServiceUnavailableException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
+  retrySafe: true,
+};
+
 export const ListBusiestGraphs: OperationSpec = {
   name: "ListBusiestGraphs",
   method: "GET",
@@ -2146,6 +2174,20 @@ export const StartImportFileUpload: OperationSpec = {
   retrySafe: false,
 };
 
+export const TestExportDestination: OperationSpec = {
+  name: "TestExportDestination",
+  method: "POST",
+  bearer: true,
+  apiVersion: "2026-09-04",
+  apiVersionHeader: "Leyline-Version",
+  path: ["v1", "organizations", { label: "organizationId" }, "graphs", { label: "graphId" }, "export-destinations", "test"],
+  input: S_TestExportDestinationInput,
+  body: ["destination"],
+  output: { body: true, schema: S_TestExportDestinationOutput },
+  errors: ["ConflictException", "ResourceNotFoundException", "ValidationException", "AccessDeniedException", "InternalServerException", "ThrottlingException"],
+  retrySafe: false,
+};
+
 export const TestImportSource: OperationSpec = {
   name: "TestImportSource",
   method: "POST",
@@ -2154,7 +2196,7 @@ export const TestImportSource: OperationSpec = {
   apiVersionHeader: "Leyline-Version",
   path: ["v1", "organizations", { label: "organizationId" }, "import-sources", "test"],
   input: S_TestImportSourceInput,
-  body: ["s3Source", "graphId"],
+  body: ["s3Source", "graphId", "probeObject"],
   output: { body: true, schema: S_TestImportSourceOutput },
   errors: ["ConflictException", "ValidationException", "AccessDeniedException", "InternalServerException", "ThrottlingException"],
   retrySafe: false,
