@@ -1,6 +1,6 @@
 {
   "name": "@leylinedb/client",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "TypeScript client for the Leyline graph database API.",
   "keywords": [
     "leyline",
@@ -45,6 +45,6 @@
   "crucible": {
     "version": "0.10.1",
     "service": "com.leylinedb#Leyline",
-    "serviceVersion": "2026-09-04"
+    "serviceVersion": "2026-12-15"
   }
 }

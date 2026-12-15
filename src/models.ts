@@ -1184,9 +1184,9 @@ export const ConflictExceptionReason = {
    */
   RESOURCE_BUSY: "resourceBusy",
   /**
-   * A statement renamed a node onto a key another node already holds.
-   * Nothing was written. Choose a key no node holds, or delete the other
-   * node first.
+   * An {@link __client.LeylineClient.executeQuery | LeylineClient.executeQuery} statement tried to use a key another node already
+   * holds, either in a `CREATE` or in a node rename. Nothing was written.
+   * Choose an unused key, or use `MERGE` to match an existing node.
    */
   KEY_ALREADY_EXISTS: "keyAlreadyExists",
   /**
@@ -7946,9 +7946,11 @@ export interface MetricPeriod {
    */
   writeRequests: Count;
   /**
-   * Read units metered for the graph: by its queries, by the reads its
-   * writes do, and by query and algorithm jobs, counted in the period the
-   * job ended.
+   * Read units metered for interactive queries, reads performed by writes,
+   * and non-algorithm query jobs. Job usage is counted in the period the
+   * job ended. This includes historical read units from algorithm jobs
+   * billed before the `algorithm.computeUnits` meter was introduced.
+   * Current `CALL` algorithm jobs bill on `algorithm.computeUnits`.
    */
   readUnits: ReadUnits;
   /**
@@ -8109,9 +8111,10 @@ export interface MetricTotals {
    */
   writeRequests: Count;
   /**
-   * Read units metered for the graph: by its queries, by the reads its
-   * writes do, and by query and algorithm jobs, counted in the period the
-   * job ended.
+   * Read units metered for interactive queries, reads performed by writes,
+   * and non-algorithm query jobs. This includes historical read units from
+   * algorithm jobs billed before the `algorithm.computeUnits` meter was
+   * introduced. Current `CALL` algorithm jobs bill on `algorithm.computeUnits`.
    */
   readUnits: ReadUnits;
   /**
@@ -10491,11 +10494,14 @@ export type S3BucketName = string;
  *
  * You create a role in your account that trusts Leyline's connector
  * principal — {@link __client.LeylineClient.getImportConnector | LeylineClient.getImportConnector} tells you which, and the external id to
- * require — and can list and read the prefix. Every object under the
- * prefix is a file of the import; mappings match on the key relative to
- * it. The listing happens at {@link __client.LeylineClient.startImport | LeylineClient.startImport}, so what is under the prefix
- * then is what is imported. {@link __client.LeylineClient.testImportSource | LeylineClient.testImportSource} checks the access before
- * you commit.
+ * require — and can list and read the prefix. Every nonempty object under the
+ * prefix is a file of the import, except that when `prefix` names a completed
+ * Leyline export folder (`{prefix}/leyline-export/{exportId}` holding both
+ * `_started` and `manifest.json` at its root), those two metadata files are
+ * skipped so an export can be re-imported unchanged; mappings match on the key
+ * relative to `prefix`. The listing happens at {@link __client.LeylineClient.startImport | LeylineClient.startImport}, so what is under
+ * the prefix then is what is imported. {@link __client.LeylineClient.testImportSource | LeylineClient.testImportSource} checks the access
+ * before you commit.
  */
 export interface S3ImportSource {
   /**
@@ -11886,7 +11892,7 @@ export const ValidationExceptionReason = {
    * home. Exports are written from the graph's home region to a bucket in
    * that same region; a bucket in another region is not supported, so no
    * cross-region transfer is ever charged. `fieldList` names
-   * `destination.s3.region`. Name a bucket in the graph's home region, or
+   * `destination/s3/region`. Name a bucket in the graph's home region, or
    * omit `region`.
    */
   DESTINATION_OUTSIDE_HOME_REGION: "destinationOutsideHomeRegion",
