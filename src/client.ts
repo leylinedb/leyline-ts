@@ -710,6 +710,9 @@ export class LeylineClient {
   /**
    * Delete a graph group using its current revision.
    * Remove its member graphs from the group before deleting it.
+   * A deleted graph counts as a member until its background cleanup finishes,
+   * so deleting a group right after its graphs can answer 409 with reason
+   * `groupNotEmpty`. Retry until the cleanup is done.
    * An authorized delete of a missing group answers 204, including a repeat
    * after a lost response. An existing group with a stale revision answers
    * 409 with reason `versionMismatch`. A deleted group is no longer readable.
@@ -1296,6 +1299,11 @@ export class LeylineClient {
 
   /**
    * Retrieve one graph.
+   *
+   * `generation`, the counts and the sizes are the last reported ones, not
+   * live. They can lag recent synchronous writes, so a newly written graph can
+   * report zero nodes and edges and no sizes while queries already return its
+   * data. To count what the graph holds now, query it with {@link LeylineClient.executeQuery}.
    *
    * Granted by `graphAdmin`, `graphWriter` or `graphReader` at `allGraphs` or `graph`.
    *
@@ -2040,6 +2048,11 @@ export class LeylineClient {
    * Without `search`, results are ordered by identifier. Concurrent creates,
    * edits, or access changes can affect later pages; the listing is not a
    * snapshot. A page can be short or empty while `nextToken` is present.
+   *
+   * Each graph's `generation`, counts and sizes are the last reported ones, not
+   * live. They can lag recent synchronous writes, so a newly written graph can
+   * list zero nodes and edges and no sizes while queries already return its
+   * data. To count what a graph holds now, query it with {@link LeylineClient.executeQuery}.
    *
    * With `search`, search names, descriptions, identifiers, and observed node
    * labels. Results are ordered by relevance across at most 1,000 matches.
