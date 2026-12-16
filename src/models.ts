@@ -4318,16 +4318,24 @@ export interface GraphData {
    * This value can lag recently committed writes. For read-your-writes,
    * pass the generation returned by the write as `readView.atLeastGeneration`
    * to {@link __client.LeylineClient.executeQuery | LeylineClient.executeQuery}, rather than relying on graph metadata.
+   *
+   * Synchronous writes are folded into it, the counts and the sizes in the
+   * background, in batches. A graph that has taken only a few small writes
+   * waits longest: it can keep reporting zero counts and no sizes long
+   * after queries return its data.
    */
   generation: GraphGeneration;
   /**
    * How many nodes the graph holds as of `generation`, which can
-   * trail the newest synchronous writes on the same terms.
+   * trail the newest synchronous writes on the same terms. Zero does not
+   * establish that the graph is empty; count with {@link __client.LeylineClient.executeQuery | LeylineClient.executeQuery} instead.
    */
   nodeCount: Count;
   /**
    * How many edges the graph holds as of `generation`, which can
-   * trail the newest synchronous writes on the same terms.
+   * trail the newest synchronous writes on the same terms. Zero does not
+   * establish that the graph has no edges; count with {@link __client.LeylineClient.executeQuery | LeylineClient.executeQuery}
+   * instead.
    */
   edgeCount: Count;
   /**
@@ -4335,6 +4343,8 @@ export interface GraphData {
    * indexes — those are billed separately and reported on each index.
    *
    * Absent until it has first been measured, rather than reported as zero.
+   * Measuring trails the newest synchronous writes as `generation` does, so
+   * a graph that already answers queries can have no size yet.
    */
   sizeBytes?: ByteCount;
   /**
