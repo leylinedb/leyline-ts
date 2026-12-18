@@ -10577,9 +10577,9 @@ export type S3ObjectKey = string;
  */
 export const SampleDataset = {
   /**
-   * A small classic: movies, the people who made them, `ACTED_IN` and
-   * `DIRECTED` relationships with role properties. About 250 nodes —
-   * instant, and every tutorial query has an answer.
+   * A small classic: 129 nodes (35 movies and 94 people) and 158 edges
+   * (`ACTED_IN` with role properties, and `DIRECTED`) — instant, and
+   * every tutorial query has an answer.
    */
   MOVIES: "movies",
   /**
