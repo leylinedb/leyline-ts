@@ -3,9 +3,7 @@
 export * from "./models.js";
 export * from "./errors.js";
 export { ROLES, LeylineRole, LeylineScope } from "./roles.js";
-export type { RolePermission, LeylineRoleValue, LeylineScopeValue } from "./roles.js";
-/** Every role export, including `RoleDescription`, which a model names at the package root. */
-export * as roles from "./roles.js";
+export type { RoleDescription, RolePermission, LeylineRoleValue, LeylineScopeValue } from "./roles.js";
 export { LeylineClient } from "./client.js";
 export { Decimal, NetworkError, PreciseDate, ResponseStream, ServiceError, StreamProtocolError, TimeoutError, contentSha256, stringifyJson } from "./runtime.js";
 export type {

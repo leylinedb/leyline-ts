@@ -65,68 +65,6 @@ export type AdditionalBackupRegions = GraphHomeRegion[];
 export type AlgorithmJobMaxCostMicroUsd = bigint;
 
 /**
- * API-key admission rules; existing keys retain their expiry until edited.
- */
-export interface ApiKeyCredentialPolicy {
-  /**
-   * Maximum credential age, measured from creation on mint and expiry changes.
-   */
-  maxLifetimeSeconds: ApiKeyMaxLifetimeSeconds;
-}
-
-/**
- * Required rule supplied by a policy replacement.
- */
-export interface ApiKeyCredentialPolicyInput {
-  /**
-   * Maximum credential age, measured from creation.
-   */
-  maxLifetimeSeconds: ApiKeyMaxLifetimeSeconds;
-}
-
-/**
- * The last few characters of the secret, so you can tell which key you are
- * holding without revealing it. Not enough to authenticate with.
- */
-export type ApiKeyHint = string;
-
-/**
- * The service-assigned identifier of an API key. Use it to manage the key
- * and identify it in audit records. Treat it as opaque; it is separate from
- * the secret used to authenticate.
- */
-export type ApiKeyId = string;
-
-/**
- * The longest an API key may live, in seconds: from one hour (a key's expiry
- * must be at least a minute away) to ten years.
- */
-export type ApiKeyMaxLifetimeSeconds = bigint;
-
-/**
- * What this key is for, in your own words. Shown in listings; not used to
- * address the key. No control characters.
- */
-export type ApiKeyName = string;
-
-/**
- * The secret half of an API key. Send it as `Authorization: Bearer <key>`.
- * `Authorization: <key>` is also supported. The SDKs use `Bearer`.
- *
- * A key has 37 characters. It starts with `ley_`, followed by 26 Crockford
- * base32 characters and a 7-character CRC-32 checksum encoded in the same
- * alphabet. The alphabet is uppercase and leaves out `I`, `L`, `O` and `U`.
- * The `ley_` prefix and this layout are fixed, so secret
- * scanners can match a leaked key; treat the rest as opaque. Never build a key
- * yourself: only {@link __client.LeylineClient.createServiceAccountApiKey | LeylineClient.createServiceAccountApiKey} issues one.
- *
- * Returned once, by {@link __client.LeylineClient.createServiceAccountApiKey | LeylineClient.createServiceAccountApiKey}, and never again. Treat it like a
- * password: store it somewhere secrets belong, and keep it out of source
- * control, logs and error reports.
- */
-export type ApiKeySecret = string;
-
-/**
  * The name of an audited operation, as it appears in this API — for example
  * `CreateGraph`.
  */
@@ -390,7 +328,7 @@ export type AuditOutcomeList = AuditOutcome[];
 /**
  * The action checked for an audited call, as recorded.
  *
- * A permissive string rather than the fixed {@link AuthorizationAction} set, for
+ * A permissive string rather than a fixed permission enum, for
  * the reason {@link AuditResourceType} gives: an event recorded years ago must
  * still read back, whatever the current vocabulary is.
  */
@@ -634,157 +572,6 @@ export interface AuditTimelineBucket {
  * Timeline counts for the search, in chronological order.
  */
 export type AuditTimelineBucketList = AuditTimelineBucket[];
-
-/**
- * An action reported by audit events and capability discovery.
- * Use role bindings to grant access; actions cannot be granted individually.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export const AuthorizationAction = {
-  /**
-   * Read shared organization settings.
-   */
-  SETTINGS_READ: "settings:read",
-  /**
-   * Change shared organization settings.
-   */
-  SETTINGS_MANAGE: "settings:manage",
-  /**
-   * Read organization metadata.
-   */
-  ORGANIZATION_READ: "organization:read",
-  /**
-   * Change organization metadata or its home region.
-   */
-  ORGANIZATION_UPDATE: "organization:update",
-  /**
-   * Delete the organization.
-   */
-  ORGANIZATION_DELETE: "organization:delete",
-  /**
-   * Read memberships and invitations.
-   */
-  MEMBER_READ: "member:read",
-  /**
-   * Invite, change, or remove members.
-   */
-  MEMBER_MANAGE: "member:manage",
-  /**
-   * Read API key metadata and policy.
-   */
-  API_KEY_READ: "apiKey:read",
-  /**
-   * Create, expire, or revoke API keys.
-   */
-  API_KEY_MANAGE: "apiKey:manage",
-  /**
-   * List and read service accounts.
-   */
-  SERVICE_ACCOUNT_READ: "serviceAccount:read",
-  /**
-   * Create and manage service accounts.
-   */
-  SERVICE_ACCOUNT_MANAGE: "serviceAccount:manage",
-  /**
-   * Read role bindings and graph access.
-   */
-  ROLE_BINDING_READ: "roleBinding:read",
-  /**
-   * Assign or remove roles.
-   */
-  ROLE_BINDING_MANAGE: "roleBinding:manage",
-  /**
-   * Read graph groups and their retention policies.
-   */
-  GRAPH_GROUP_READ: "graphGroup:read",
-  /**
-   * Manage graph groups, membership, and group policies.
-   */
-  GRAPH_GROUP_MANAGE: "graphGroup:manage",
-  /**
-   * Read graph data and metadata.
-   */
-  GRAPH_READ: "graph:read",
-  /**
-   * Create graphs in the organization.
-   */
-  GRAPH_CREATE: "graph:create",
-  /**
-   * Change graph data and inspect write outcomes.
-   */
-  GRAPH_WRITE: "graph:write",
-  /**
-   * Configure or delete graphs and their indexes.
-   */
-  GRAPH_MANAGE: "graph:manage",
-  /**
-   * Export a graph's contents to a destination you own.
-   */
-  GRAPH_EXPORT: "graph:export",
-  /**
-   * Read usage, rates, balance, spend caps, and traffic metrics.
-   */
-  USAGE_READ: "usage:read",
-  /**
-   * Manage credit purchases and spend caps.
-   */
-  BILLING_MANAGE: "billing:manage",
-  /**
-   * Read audit history and configuration.
-   */
-  AUDIT_READ: "audit:read",
-  /**
-   * Change optional audit recording.
-   */
-  AUDIT_MANAGE: "audit:manage",
-  /**
-   * Read backup metadata.
-   */
-  BACKUP_READ: "backup:read",
-  /**
-   * Create graph backups; source graph access is also required.
-   */
-  BACKUP_CREATE: "backup:create",
-  /**
-   * Change backup expiration.
-   */
-  BACKUP_UPDATE: "backup:update",
-  /**
-   * Delete backups.
-   */
-  BACKUP_DELETE: "backup:delete",
-  /**
-   * Restore backups; target graph creation access is also required.
-   */
-  BACKUP_RESTORE: "backup:restore",
-  /**
-   * Read backup schedules.
-   */
-  BACKUP_SCHEDULE_READ: "backupSchedule:read",
-  /**
-   * Create, update, or delete backup schedules.
-   */
-  BACKUP_SCHEDULE_MANAGE: "backupSchedule:manage",
-  /**
-   * Read retained history and query its states.
-   */
-  HISTORY_READ: "history:read",
-  /**
-   * Restore retained history or expire a retired history early.
-   */
-  HISTORY_RESTORE: "history:restore",
-} as const;
-/**
- * An action reported by audit events and capability discovery.
- * Use role bindings to grant access; actions cannot be granted individually.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export type AuthorizationAction = (typeof AuthorizationAction)[keyof typeof AuthorizationAction];
-
-/**
- * No more than there are actions.
- */
-export type AuthorizationActionList = AuthorizationAction[];
 
 /**
  * An AWS error code, such as `AccessDenied`.
@@ -1290,7 +1077,6 @@ export const ConflictExceptionReason = {
    * The organization is suspended. Metadata reads and permitted cleanup
    * remain available; new billable work and other changes are refused.
    * Resume work after the organization is reinstated.
-   * See {@link OrganizationStatus} for suspended behavior.
    */
   ORGANIZATION_SUSPENDED: "organizationSuspended",
   /**
@@ -1431,28 +1217,6 @@ export type ConflictExceptionReason = (typeof ConflictExceptionReason)[keyof typ
  * because a floating-point number loses digits above 9,007,199,254,740,991.
  */
 export type Count = bigint;
-
-/**
- * How much to trust a count.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export const CountAccuracy = {
-  /**
-   * Counted in full. Paging to the end yields exactly this many results,
-   * barring changes made while you page.
-   */
-  EXACT: "exact",
-  /**
-   * An estimated count. Continue through all pages if you need the complete
-   * result set; concurrent changes can still affect a listing.
-   */
-  APPROXIMATE: "approximate",
-} as const;
-/**
- * How much to trust a count.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export type CountAccuracy = (typeof CountAccuracy)[keyof typeof CountAccuracy];
 
 export interface CreateExportInput {
   /**
@@ -1807,61 +1571,6 @@ export interface CreateIndexOutput {
   index: IndexData;
 }
 
-export interface CreateInvitationInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The email address that must be verified to accept.
-   */
-  email: InvitationEmail;
-  /**
-   * Roles applied when the invitation is accepted.
-   */
-  assignments: InvitationAssignmentList;
-  /**
-   * Defaults to seven days from creation and may not exceed 30 days.
-   */
-  expiresAt?: DateTime;
-  /**
-   * A token for this logical request. Generated clients supply one when omitted.
-   * Reuse the same token and inputs when retrying a lost response.
-   */
-  clientToken?: ClientToken;
-}
-
-export interface CreateInvitationOutput {
-  /**
-   * The invitation's current state.
-   */
-  invitation: InvitationData;
-}
-
-export interface CreateOrganizationInput {
-  /**
-   * The organization's display name.
-   */
-  name: OrganizationName;
-  /**
-   * The organization's home region. Defaults to `us-east-1`; see
-   * {@link __client.LeylineClient.listRegions | LeylineClient.listRegions}.
-   */
-  homeRegion?: GraphHomeRegion;
-  /**
-   * A token for this logical request. Generated clients supply one when omitted.
-   * Reuse the same token and inputs when retrying a lost response.
-   */
-  clientToken?: ClientToken;
-}
-
-export interface CreateOrganizationOutput {
-  /**
-   * The organization's current metadata.
-   */
-  organization: OrganizationData;
-}
-
 export interface CreateQueryJobInput {
   /**
    * The organization that owns the requested resources.
@@ -1914,66 +1623,6 @@ export interface CreateQueryJobOutput {
   retryAfterSeconds?: RetryAfterSeconds;
 }
 
-export interface CreateServiceAccountApiKeyInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The service-assigned identifier of this account.
-   */
-  serviceAccountId: ServiceAccountId;
-  /**
-   * A display label describing this credential's purpose.
-   */
-  name: ApiKeyName;
-  /**
-   * Must be at least one minute in the future when creating a key.
-   */
-  expiresAt?: DateTime;
-  /**
-   * Stable token for this creation; reuse it on retries.
-   */
-  clientToken?: ClientToken;
-}
-
-export interface CreateServiceAccountApiKeyOutput {
-  /**
-   * Shown only by the creating call, never a replay.
-   */
-  secret?: ApiKeySecret;
-  /**
-   * The credential metadata and its immutable account identifier.
-   */
-  apiKey: ServiceAccountApiKeyData;
-}
-
-export interface CreateServiceAccountInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * A display label describing the workload.
-   */
-  name: ServiceAccountName;
-  /**
-   * Optional details about the workload.
-   */
-  description?: ServiceAccountDescription;
-  /**
-   * Stable token for this logical creation. Reuse it for retries.
-   */
-  clientToken?: ClientToken;
-}
-
-export interface CreateServiceAccountOutput {
-  /**
-   * The created account, or its current record on a replay.
-   */
-  serviceAccount: ServiceAccountData;
-}
-
 /**
  * One CSV control character: tab or printable ASCII, the bytes the
  * importer can honour.
@@ -2003,10 +1652,13 @@ export interface CsvOptions {
  * An S3 prefix in your own bucket that an export writes to.
  *
  * You create a role in your account that trusts Leyline's connector
- * principal and can write under the prefix. The role is assumed when the
- * export starts, so {@link __client.LeylineClient.startExport | LeylineClient.startExport} reports an inaccessible destination as a
- * failed export with a `failureReason`. Use {@link __client.LeylineClient.testExportDestination | LeylineClient.testExportDestination} to
- * check the role and permissions before starting an export.
+ * principal — {@link __client.LeylineClient.getExportConnector | LeylineClient.getExportConnector} tells you which, and the `sts:ExternalId`
+ * value your trust policy must require to prevent cross-organization
+ * confused-deputy assumption — and can write under the prefix. The role is
+ * assumed when the export starts, so {@link __client.LeylineClient.startExport | LeylineClient.startExport} reports an inaccessible
+ * destination as a failed export with a `failureReason`. Use
+ * {@link __client.LeylineClient.testExportDestination | LeylineClient.testExportDestination} to check the role, external id trust requirement,
+ * and write permissions before starting an export.
  */
 export interface CustomerS3ExportDestination {
   /**
@@ -2136,161 +1788,6 @@ export interface DeleteIndexOutput {
    */
   generation: GraphGeneration;
 }
-
-export interface DeleteInvitationInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The service-assigned invitation identifier.
-   */
-  invitationId: InvitationId;
-}
-
-export interface DeleteMemberInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The user whose membership is addressed.
-   */
-  userId: UserId;
-}
-
-export interface DeleteOrganizationInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The current revision returned by a resource read. A stale value returns
-   * ConflictException. Read again and reconcile before submitting a new request.
-   */
-  expectedRevision: Revision;
-}
-
-export interface DeletePrincipalPolicyInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-}
-
-export interface DeleteRoleBindingInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The principal kind, including retired API keys in historical bindings.
-   */
-  principalType: PrincipalType;
-  /**
-   * The principal identifier recorded by this binding.
-   */
-  principalId: PrincipalId;
-  /**
-   * The type of resource scope covered by this binding.
-   */
-  scopeType: RoleScopeType;
-  /**
-   * The organization ID for `organization`, the graph ID for `graph`,
-   * the history ID for `history`, or `*` for `allGraphs` and `allHistories`.
-   */
-  scopeId: RoleScopeId;
-  /**
-   * The current revision returned by a resource read. It is compared only
-   * while the binding exists. A stale value then returns
-   * ConflictException; read again and reconcile before a new request.
-   * Omit it to delete unconditionally.
-   */
-  expectedRevision?: Revision;
-}
-
-export interface DeleteServiceAccountApiKeyExpirationInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The service-assigned identifier of this account.
-   */
-  serviceAccountId: ServiceAccountId;
-  /**
-   * The credential's service-assigned identifier.
-   */
-  apiKeyId: ApiKeyId;
-}
-
-export interface DeleteServiceAccountApiKeyInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The service-assigned identifier of this account.
-   */
-  serviceAccountId: ServiceAccountId;
-  /**
-   * The credential's service-assigned identifier.
-   */
-  apiKeyId: ApiKeyId;
-}
-
-export interface DeleteServiceAccountInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The service-assigned identifier of this account.
-   */
-  serviceAccountId: ServiceAccountId;
-  /**
-   * Compared only while the account has not been deleted.
-   */
-  expectedRevision: Revision;
-}
-
-export interface DeleteSpendCapInput {
-  /**
-   * The organization whose resources this request addresses.
-   */
-  organizationId: OrganizationId;
-}
-
-/**
- * A person's name, as they are shown to other members. No control
- * characters or URL punctuation (period, colon, slash, backslash, at sign).
- */
-export type DisplayName = string;
-
-/**
- * An email address.
- */
-export type EmailAddress = string;
-
-/**
- * Whether an email address has been confirmed by the person who owns it.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export const EmailStatus = {
-  /**
-   * The user has confirmed access to this email address.
-   */
-  VERIFIED: "verified",
-  /**
-   * The email address has not been confirmed.
-   */
-  UNVERIFIED: "unverified",
-} as const;
-/**
- * Whether an email address has been confirmed by the person who owns it.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export type EmailStatus = (typeof EmailStatus)[keyof typeof EmailStatus];
 
 /**
  * Turns one optional behaviour on or off.
@@ -3332,31 +2829,6 @@ export interface GetIndexOutput {
   index: IndexData;
 }
 
-export interface GetMemberInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The user whose membership is addressed.
-   */
-  userId: UserId;
-}
-
-export interface GetMemberOutput {
-  /**
-   * The user's membership and profile.
-   */
-  member: MemberData;
-}
-
-export interface GetOrganizationInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-}
-
 export interface GetOrganizationMetricsInput {
   /**
    * The organization whose resources this request addresses.
@@ -3430,27 +2902,6 @@ export interface GetOrganizationMetricsOutput {
   nextToken?: NextToken;
 }
 
-export interface GetOrganizationOutput {
-  /**
-   * The organization's current metadata.
-   */
-  organization: OrganizationData;
-}
-
-export interface GetPrincipalPolicyInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-}
-
-export interface GetPrincipalPolicyOutput {
-  /**
-   * The configured rules and any known historical metadata.
-   */
-  principalPolicy?: PrincipalPolicyData;
-}
-
 export interface GetQueryJobInput {
   /**
    * The organization that owns the requested resources.
@@ -3475,46 +2926,6 @@ export interface GetQueryJobOutput {
    * Suggested polling delay, in whole seconds. Absent once the work is terminal.
    */
   retryAfterSeconds?: RetryAfterSeconds;
-}
-
-export interface GetServiceAccountApiKeyInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The service-assigned identifier of this account.
-   */
-  serviceAccountId: ServiceAccountId;
-  /**
-   * The credential's service-assigned identifier.
-   */
-  apiKeyId: ApiKeyId;
-}
-
-export interface GetServiceAccountApiKeyOutput {
-  /**
-   * The credential metadata and its immutable account identifier.
-   */
-  apiKey: ServiceAccountApiKeyData;
-}
-
-export interface GetServiceAccountInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The service-assigned identifier of this account.
-   */
-  serviceAccountId: ServiceAccountId;
-}
-
-export interface GetServiceAccountOutput {
-  /**
-   * The account's current record.
-   */
-  serviceAccount: ServiceAccountData;
 }
 
 export interface GetSpendCapInput {
@@ -6503,140 +5914,6 @@ export interface IndexUsage {
 export type IndexUsageList = IndexUsage[];
 
 /**
- * Roles to apply atomically when the invitation is accepted.
- */
-export interface InvitationAssignment {
-  /**
-   * The type of resource scope covered by this binding.
-   */
-  scopeType: RoleScopeType;
-  /**
-   * The organization ID for `organization`, the graph ID for `graph`,
-   * the history ID for `history`, or `*` for `allGraphs` and `allHistories`.
-   */
-  scopeId: RoleScopeId;
-  /**
-   * The complete role set in this scope.
-   */
-  roles: RoleList;
-}
-
-/**
- * Role assignments applied when the invitee accepts.
- */
-export type InvitationAssignmentList = InvitationAssignment[];
-
-/**
- * An invitation's recipient, roles, status, delivery state, and expiration.
- */
-export interface InvitationData {
-  /**
-   * The service-assigned invitation identifier.
-   */
-  id: InvitationId;
-  /**
-   * The email address that must be verified to accept.
-   */
-  email: InvitationEmail;
-  /**
-   * Roles applied when the invitation is accepted.
-   */
-  assignments: InvitationAssignmentList;
-  /**
-   * Whether the invitation can still be accepted.
-   */
-  status: InvitationStatus;
-  /**
-   * The invitation email's delivery state.
-   */
-  deliveryStatus: InvitationDeliveryStatus;
-  /**
-   * When the invitation was created.
-   */
-  createdAt: DateTime;
-  /**
-   * When a pending invitation stops being acceptable.
-   */
-  expiresAt: DateTime;
-  /**
-   * When the invitation was accepted.
-   */
-  acceptedAt?: DateTime;
-  /**
-   * When the invitation was revoked.
-   */
-  revokedAt?: DateTime;
-}
-
-/**
- * Whether the invitation email is pending, sent, or failed.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export const InvitationDeliveryStatus = {
-  /**
-   * The invitation email has not yet been sent.
-   */
-  PENDING: "pending",
-  /**
-   * The invitation email was sent.
-   */
-  SENT: "sent",
-  /**
-   * Sending the invitation email failed.
-   */
-  FAILED: "failed",
-} as const;
-/**
- * Whether the invitation email is pending, sent, or failed.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export type InvitationDeliveryStatus = (typeof InvitationDeliveryStatus)[keyof typeof InvitationDeliveryStatus];
-
-/**
- * The recipient's email address, up to 320 characters. It must contain
- * one `@`, text on each side, and no whitespace.
- */
-export type InvitationEmail = string;
-
-/**
- * `i_` and a ULID, assigned when the invitation is created.
- */
-export type InvitationId = string;
-
-/**
- * One page of results: at most `MaxResults`.
- */
-export type InvitationList = InvitationData[];
-
-/**
- * Whether an invitation can still be accepted.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export const InvitationStatus = {
-  /**
-   * The invitation is awaiting acceptance.
-   */
-  PENDING: "pending",
-  /**
-   * The invitee accepted and became a member.
-   */
-  ACCEPTED: "accepted",
-  /**
-   * The acceptance window ended.
-   */
-  EXPIRED: "expired",
-  /**
-   * The invitation was revoked and cannot be accepted.
-   */
-  REVOKED: "revoked",
-} as const;
-/**
- * Whether an invitation can still be accepted.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export type InvitationStatus = (typeof InvitationStatus)[keyof typeof InvitationStatus];
-
-/**
  * What a job was.
  * This enum is open: new values can be added, so keep a value you do not know.
  */
@@ -7263,96 +6540,6 @@ export interface ListIndexesOutput {
   nextToken?: NextToken;
 }
 
-export interface ListInvitationsInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
-   */
-  nextToken?: NextToken;
-  /**
-   * The maximum number of results to return on this page.
-   */
-  maxResults?: MaxResults;
-}
-
-export interface ListInvitationsOutput {
-  /**
-   * Invitations returned on this page.
-   */
-  invitations: InvitationList;
-  /**
-   * Present when more results remain. Pass it into the next request;
-   * absent on the last page.
-   */
-  nextToken?: NextToken;
-}
-
-export interface ListMembersInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * Only members found by this in their display name or email
-   * address, best match first (name matches rank highest). Pass the
-   * same value on every page of one listing.
-   */
-  search?: SearchText;
-  /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
-   */
-  nextToken?: NextToken;
-  /**
-   * Up to 100. Defaults to 100.
-   */
-  maxResults?: MaxResults;
-}
-
-export interface ListMembersOutput {
-  /**
-   * Organization memberships returned on this page.
-   */
-  members: MemberList;
-  /**
-   * How many members match in all, across every page — of the
-   * search when one was given, otherwise of the organization. Exact
-   * for any organization of ordinary size.
-   */
-  total: ListTotal;
-  /**
-   * Present when there are more results. Absent on the last page.
-   */
-  nextToken?: NextToken;
-}
-
-export interface ListOrganizationsInput {
-  /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
-   */
-  nextToken?: NextToken;
-  /**
-   * Up to 100. Defaults to 100.
-   */
-  maxResults?: MaxResults;
-}
-
-export interface ListOrganizationsOutput {
-  /**
-   * Organizations the signed-in user belongs to on this page.
-   */
-  organizations: OrganizationList;
-  /**
-   * Present when there are more results. Absent on the last page.
-   */
-  nextToken?: NextToken;
-}
-
 export interface ListQueryJobResultsInput {
   /**
    * The organization that owns the requested resources.
@@ -7437,20 +6624,6 @@ export interface ListQueryJobsOutput {
   nextToken?: NextToken;
 }
 
-export interface ListQuotasInput {
-  /**
-   * The organization whose resources this request addresses.
-   */
-  organizationId: OrganizationId;
-}
-
-export interface ListQuotasOutput {
-  /**
-   * Every listed quota, ordered by quota code.
-   */
-  quotas: QuotaSummaryList;
-}
-
 export interface ListRatesInput {
   /**
    * The organization whose resources this request addresses.
@@ -7499,161 +6672,6 @@ export interface ListRegionsOutput {
    * Present when there are more results. Absent on the last page.
    */
   nextToken?: NextToken;
-}
-
-export interface ListRoleBindingsInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The principal type to filter or address. Supply principalId with it.
-   */
-  principalType?: PrincipalType;
-  /**
-   * The principal identifier, typically a user or service account.
-   * Supply `principalType` with it.
-   */
-  principalId?: PrincipalId;
-  /**
-   * The scope type to filter by. Supply scopeId with it.
-   */
-  scopeType?: RoleScopeType;
-  /**
-   * The scope identifier to filter by. Supply scopeType with it.
-   */
-  scopeId?: RoleScopeId;
-  /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
-   */
-  nextToken?: NextToken;
-  /**
-   * The maximum number of results to return on this page.
-   */
-  maxResults?: MaxResults;
-}
-
-export interface ListRoleBindingsOutput {
-  /**
-   * Role bindings returned on this page.
-   */
-  roleBindings: RoleBindingList;
-  /**
-   * The total matching bindings across all pages, subject to `accuracy`.
-   * Scope-filtered and organization-wide counts can lag recent changes.
-   */
-  total: ListTotal;
-  /**
-   * Present when there are more results. Absent on the last page.
-   */
-  nextToken?: NextToken;
-}
-
-export interface ListRolesInput {
-  /**
-   * The organization whose resources this request addresses.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
-   */
-  nextToken?: NextToken;
-  /**
-   * Maximum results per page. Defaults to 100.
-   */
-  maxResults?: MaxResults;
-}
-
-export interface ListRolesOutput {
-  /**
-   * Product roles returned on this page.
-   */
-  roles: RoleSummaryList;
-  /**
-   * Present when there are more results. Absent on the last page.
-   */
-  nextToken?: NextToken;
-}
-
-export interface ListServiceAccountApiKeysInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The service-assigned identifier of this account.
-   */
-  serviceAccountId: ServiceAccountId;
-  /**
-   * Match the credential name, identifier or hint.
-   */
-  search?: SearchText;
-  /**
-   * The previous page's continuation token.
-   */
-  nextToken?: NextToken;
-  /**
-   * Page size, up to 100; defaults to 100.
-   */
-  maxResults?: MaxResults;
-}
-
-export interface ListServiceAccountApiKeysOutput {
-  /**
-   * Credential metadata returned on this page.
-   */
-  apiKeys: ServiceAccountApiKeyList;
-  /**
-   * Matching credential count, subject to the returned accuracy.
-   */
-  total: ListTotal;
-  /**
-   * Present when more results remain.
-   */
-  nextToken?: NextToken;
-}
-
-export interface ListServiceAccountsInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * Continuation token from the preceding page.
-   */
-  nextToken?: NextToken;
-  /**
-   * Maximum accounts per page. Defaults to 100 and cannot exceed 100.
-   */
-  maxResults?: MaxResults;
-}
-
-export interface ListServiceAccountsOutput {
-  /**
-   * Accounts on this page.
-   */
-  serviceAccounts: ServiceAccountList;
-  /**
-   * Present when more accounts may remain.
-   */
-  nextToken?: NextToken;
-}
-
-/**
- * The reported total across all pages. Check `accuracy` before treating
- * `count` as exact. Pages and totals can change as resources change.
- */
-export interface ListTotal {
-  /**
-   * The number of results across all pages, subject to `accuracy`.
-   */
-  count: Count;
-  /**
-   * Whether `count` was measured or estimated.
-   */
-  accuracy: CountAccuracy;
 }
 
 export interface ListUsageDaysInput {
@@ -7743,72 +6761,6 @@ export interface ListUsageLineItemsOutput {
 export type MaxResults = number;
 
 /**
- * One person's membership of one organization.
- */
-export interface MemberData {
-  /**
-   * The member's profile.
-   */
-  user: UserProfile;
-  /**
-   * Whether the member can use this organization.
-   */
-  status: MemberStatus;
-  /**
-   * When this person joined.
-   */
-  createdAt: DateTime;
-  /**
-   * When their membership last changed. Using the organization is not a
-   * change; see `lastUsedAt` for that.
-   */
-  updatedAt: DateTime;
-  /**
-   * When this person last made a request to this organization, or absent
-   * if they never have — the question behind deciding whether someone who
-   * has gone quiet still needs their access.
-   *
-   * Counts every call made to this organization's API while the person's
-   * membership is active, including queries, whether or not the roles
-   * permitted it. A call refused because the membership is suspended is
-   * not counted. Does not count signing in, or calls
-   * that are not about this organization. Updated at most once an hour,
-   * so activity moments ago may not show yet: treat it as evidence of
-   * use, not as a precise last-seen time.
-   */
-  lastUsedAt?: DateTime;
-}
-
-/**
- * One page of results: at most `MaxResults`.
- */
-export type MemberList = MemberData[];
-
-/**
- * Whether a member can use the organization.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export const MemberStatus = {
-  /**
-   * Can sign in and act, subject to their role bindings.
-   */
-  ACTIVE: "active",
-  /**
-   * Retained as a member, but refused on every call. Reversible.
-   */
-  SUSPENDED: "suspended",
-  /**
-   * No longer a member.
-   */
-  REMOVED: "removed",
-} as const;
-/**
- * Whether a member can use the organization.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export type MemberStatus = (typeof MemberStatus)[keyof typeof MemberStatus];
-
-/**
  * Whether the searchable name and description reflect current graph metadata.
  */
 export type MetadataCurrent = boolean;
@@ -7888,6 +6840,14 @@ export interface MeterTotal {
    * Absent if no day has settled.
    */
   settledThrough?: Date;
+  /**
+   * Exact base-unit total for the month: request or unit counts for
+   * request and unit meters, bytes for transfer, import, export, restore
+   * and replication meters, and byte-days for storage meters (with backup
+   * and replica byte-milliseconds floored to byte-days). Matches the sum
+   * of `UsageDayMeter.quantity` across the month.
+   */
+  quantity?: Count;
 }
 
 /**
@@ -8338,51 +7298,6 @@ export interface NodeValue {
 }
 
 /**
- * One organization.
- */
-export interface OrganizationData {
-  /**
-   * The organization that owns the requested resources.
-   */
-  id: OrganizationId;
-  /**
-   * Revision for conditional rename and deletion. A record without a prior
-   * revision reports `0`.
-   */
-  revision: Revision;
-  /**
-   * The organization's display name.
-   */
-  name: OrganizationName;
-  /**
-   * The default region for new graphs. At this home, Leyline writes changes
-   * to the organization's own records, including members, role bindings,
-   * service accounts, keys, invitations and settings. These records
-   * replicate to every serving region. Each graph's data lives in that
-   * graph's own home region. See {@link __client.LeylineClient.listRegions | LeylineClient.listRegions}.
-   */
-  homeRegion: GraphHomeRegion;
-  /**
-   * Whether the organization permits normal work.
-   */
-  status: OrganizationStatus;
-  /**
-   * Graphs reserved, active, or retiring in this organization. A graph
-   * releases its slot only when retirement completes.
-   */
-  graphQuota?: ResourceQuota;
-  /**
-   * When the organization was created.
-   */
-  createdAt: DateTime;
-  /**
-   * When the organization's own details last changed. Activity inside it —
-   * a graph created, a query run — does not move this.
-   */
-  updatedAt: DateTime;
-}
-
-/**
  * Identifies one organization.
  *
  * Assigned when the organization is created and never changes: `o_` and a
@@ -8390,62 +7305,6 @@ export interface OrganizationData {
  * text is meant to be parsed or relied on.
  */
 export type OrganizationId = string;
-
-/**
- * One page of results: at most `MaxResults`.
- */
-export type OrganizationList = OrganizationData[];
-
-/**
- * The organization's display name, as its members see it. No control
- * characters or URL punctuation (period, colon, slash, backslash, at sign).
- */
-export type OrganizationName = string;
-
-/**
- * Whether an organization can be used.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export const OrganizationStatus = {
-  /**
-   * Normal operation.
-   */
-  ACTIVE: "active",
-  /**
-   * The organization is suspended. Metadata reads and cleanup remain
-   * available; new billable work and most changes are refused with
-   * `organizationSuspended`. Existing data remains until the applicable
-   * retention or account-deletion policy removes it.
-   *
-   * Permitted cleanup operations are {@link __client.LeylineClient.deleteGraph | LeylineClient.deleteGraph}, {@link __client.LeylineClient.deleteGraphGroup | LeylineClient.deleteGraphGroup},
-   * {@link __client.LeylineClient.deleteIndex | LeylineClient.deleteIndex}, {@link __client.LeylineClient.deleteGraphBackup | LeylineClient.deleteGraphBackup}, {@link __client.LeylineClient.deleteGraphBackupSchedule | LeylineClient.deleteGraphBackupSchedule},
-   * {@link __client.LeylineClient.deleteGraphHistory | LeylineClient.deleteGraphHistory}, {@link __client.LeylineClient.cancelImport | LeylineClient.cancelImport}, {@link __client.LeylineClient.cancelExport | LeylineClient.cancelExport}, {@link __client.LeylineClient.cancelQueryJob | LeylineClient.cancelQueryJob}, {@link __client.LeylineClient.deleteSpendCap | LeylineClient.deleteSpendCap},
-   * {@link __client.LeylineClient.deleteOrganization | LeylineClient.deleteOrganization}, {@link __client.LeylineClient.putMember | LeylineClient.putMember}, {@link __client.LeylineClient.deleteMember | LeylineClient.deleteMember}, {@link __client.LeylineClient.putRoleBinding | LeylineClient.putRoleBinding},
-   * {@link __client.LeylineClient.deleteRoleBinding | LeylineClient.deleteRoleBinding}, {@link __client.LeylineClient.deleteInvitation | LeylineClient.deleteInvitation},
-   * {@link __client.LeylineClient.putServiceAccountApiKeyExpiration | LeylineClient.putServiceAccountApiKeyExpiration},
-   * {@link __client.LeylineClient.deleteServiceAccountApiKeyExpiration | LeylineClient.deleteServiceAccountApiKeyExpiration}, {@link __client.LeylineClient.deleteServiceAccountApiKey | LeylineClient.deleteServiceAccountApiKey}, {@link __client.LeylineClient.deleteServiceAccount | LeylineClient.deleteServiceAccount}, and,
-   * for reading what happened while suspended, {@link __client.LeylineClient.startAuditSearch | LeylineClient.startAuditSearch}.
-   *
-   * Serving regions enforce suspension when they observe the change.
-   * A request already authorized can complete, and accepted jobs can finish.
-   * Some management changes also check the current status at the
-   * organization's home before writing.
-   * Scheduled backups and history capture stop until reinstatement.
-   * An exhausted balance or prolonged inactivity
-   * can cause suspension; adding credit can reinstate an organization
-   * suspended for those reasons. Other suspensions require support.
-   */
-  SUSPENDED: "suspended",
-  /**
-   * Scheduled for removal. Nothing further can be done with it.
-   */
-  DELETED: "deleted",
-} as const;
-/**
- * Whether an organization can be used.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export type OrganizationStatus = (typeof OrganizationStatus)[keyof typeof OrganizationStatus];
 
 /**
  * The keys of the nodes a path in a query result visits.
@@ -8476,29 +7335,10 @@ export interface PathValue {
 }
 
 /**
- * Identifies a person ({@link UserId}) or a service account ({@link ServiceAccountId}).
- * Historical references may identify a retired API key ({@link ApiKeyId}). Treat
- * the identifier as opaque.
+ * Identifies a person or a service account. Historical references may
+ * identify a retired API key. Treat the identifier as opaque.
  */
 export type PrincipalId = string;
-
-/**
- * The policy known to this version. Missing sections set no rule of that kind.
- */
-export interface PrincipalPolicyData {
-  /**
-   * The configured credential rules, if any are known.
-   */
-  serviceAccounts?: ServiceAccountCredentialPolicy;
-  /**
-   * When the rules changed. Absent when historical time is unknown.
-   */
-  updatedAt?: DateTime;
-  /**
-   * The recorded actor, when trustworthy historical attribution is available.
-   */
-  updatedBy?: AuditActor;
-}
 
 /**
  * What kind of caller a role is assigned to.
@@ -8525,11 +7365,6 @@ export const PrincipalType = {
 export type PrincipalType = (typeof PrincipalType)[keyof typeof PrincipalType];
 
 /**
- * No more than there are principal types.
- */
-export type PrincipalTypeList = PrincipalType[];
-
-/**
  * Whether to request a sample read after listing an S3 import source.
  */
 export type ProbeImportSourceObject = boolean;
@@ -8541,28 +7376,6 @@ export type ProbeImportSourceObject = boolean;
  * Names beginning with a double underscore are reserved.
  */
 export type PropertyName = string;
-
-export interface PutAuditConfigurationInput {
-  /**
-   * The organization whose resources this request addresses.
-   */
-  organizationId: OrganizationId;
-  /**
-   * Record metadata reads, such as listing graphs and checking job status.
-   */
-  metadataReads: Enabled;
-  /**
-   * Record graph queries, result access and data writes.
-   */
-  dataAccess: Enabled;
-}
-
-export interface PutAuditConfigurationOutput {
-  /**
-   * The organization's audit-recording configuration.
-   */
-  configuration: AuditConfigurationData;
-}
 
 export interface PutGraphGroupMembershipInput {
   /**
@@ -8637,132 +7450,6 @@ export interface PutGraphHistoryPolicyOutput {
    * The replacement retention policy.
    */
   policy: GraphHistoryPolicyData;
-}
-
-export interface PutMemberInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The user whose membership is addressed.
-   */
-  userId: UserId;
-  /**
-   * Whether this person may use the organization.
-   */
-  status: MemberStatus;
-}
-
-export interface PutMemberOutput {
-  /**
-   * The user's membership and profile.
-   */
-  member: MemberData;
-}
-
-export interface PutPrincipalPolicyInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The required rules to replace.
-   */
-  serviceAccounts: ServiceAccountCredentialPolicyInput;
-}
-
-export interface PutPrincipalPolicyOutput {
-  /**
-   * The configured rules and any known historical metadata.
-   */
-  principalPolicy: PrincipalPolicyData;
-}
-
-export interface PutRoleBindingInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The principal kind, including retired API keys in historical bindings.
-   */
-  principalType: PrincipalType;
-  /**
-   * The principal identifier recorded by this binding.
-   */
-  principalId: PrincipalId;
-  /**
-   * The type of resource scope covered by this binding.
-   */
-  scopeType: RoleScopeType;
-  /**
-   * The organization ID for `organization`, the graph ID for `graph`,
-   * the history ID for `history`, or `*` for `allGraphs` and `allHistories`.
-   */
-  scopeId: RoleScopeId;
-  /**
-   * The complete role set in this scope.
-   */
-  roles: RoleList;
-  /**
-   * The binding's revision as last read, or `0` for no binding. A value
-   * that is not current returns ConflictException; read again and
-   * reconcile before a new request. Omit it to replace unconditionally.
-   */
-  expectedRevision?: Revision;
-}
-
-export interface PutRoleBindingOutput {
-  /**
-   * The principal's current role binding in this scope.
-   */
-  roleBinding: RoleBindingData;
-}
-
-export interface PutServiceAccountApiKeyExpirationInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The service-assigned identifier of this account.
-   */
-  serviceAccountId: ServiceAccountId;
-  /**
-   * The credential's service-assigned identifier.
-   */
-  apiKeyId: ApiKeyId;
-  /**
-   * When the credential stops authenticating, or absent without expiry.
-   */
-  expiresAt: DateTime;
-}
-
-export interface PutServiceAccountApiKeyExpirationOutput {
-  /**
-   * Updated credential metadata without a secret.
-   */
-  apiKey: ServiceAccountApiKeyData;
-}
-
-export interface PutSpendCapInput {
-  /**
-   * The organization whose resources this request addresses.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The monthly limit, in millionths of a US dollar. Zero refuses all
-   * billable work.
-   */
-  monthlyLimitMicroUsd: SpendCapMicroUsd;
-}
-
-export interface PutSpendCapOutput {
-  /**
-   * The organization's current monthly spend cap.
-   */
-  spendCap: SpendCapData;
 }
 
 /**
@@ -9214,11 +7901,6 @@ export interface QueryStats {
 }
 
 /**
- * Whether an organization's value of a quota can differ from the default.
- */
-export type QuotaAdjustable = boolean;
-
-/**
  * The limit identified by {@link __errors.ThrottlingException | ThrottlingException} or
  * {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}.
  *
@@ -9351,8 +8033,8 @@ export const QuotaCode = {
    */
   USER_ORGANIZATIONS: "user.organizations",
   /**
-   * The most this organization spends in one calendar month (UTC), as it
-   * set with {@link __client.LeylineClient.putSpendCap | LeylineClient.putSpendCap}.
+   * The most this organization spends in one calendar month (UTC), as
+   * configured in the Leyline Console (read with {@link __client.LeylineClient.getSpendCap | LeylineClient.getSpendCap}).
    */
   ORGANIZATION_MONTHLY_SPEND_CAP: "organization.monthlySpendCap",
   /**
@@ -9487,80 +8169,6 @@ export const QuotaCode = {
  * Handle a code you do not know using the error type and retry guidance.
  */
 export type QuotaCode = (typeof QuotaCode)[keyof typeof QuotaCode];
-
-/**
- * One quota that applies to an organization.
- */
-export interface QuotaSummary {
-  /**
-   * The quota, as a refusal names it.
-   */
-  quotaCode: QuotaCode;
-  /**
-   * What `defaultValue` and `appliedValue` measure.
-   */
-  unit: QuotaUnit;
-  /**
-   * The value an organization has unless it is given another.
-   */
-  defaultValue: QuotaValue;
-  /**
-   * The value in effect for this organization.
-   */
-  appliedValue: QuotaValue;
-  /**
-   * The default burst, in requests. Present only for a request rate.
-   */
-  defaultBurst?: QuotaValue;
-  /**
-   * The burst in effect for this organization, in requests. Present only
-   * for a request rate.
-   */
-  appliedBurst?: QuotaValue;
-  /**
-   * Whether this organization's value can be changed from the default.
-   */
-  adjustable: QuotaAdjustable;
-}
-
-/**
- * Every quota listed for an organization.
- */
-export type QuotaSummaryList = QuotaSummary[];
-
-/**
- * How a quota's values are measured.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export const QuotaUnit = {
-  /**
-   * A request rate: requests per second, with a burst of requests that can
-   * be spent at once.
-   */
-  REQUESTS_PER_SECOND: "requestsPerSecond",
-  /**
-   * How many may run at once.
-   */
-  CONCURRENT: "concurrent",
-  /**
-   * How many may exist, or be created in the period the quota names.
-   */
-  COUNT: "count",
-  /**
-   * How many bytes may be held.
-   */
-  BYTES: "bytes",
-} as const;
-/**
- * How a quota's values are measured.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export type QuotaUnit = (typeof QuotaUnit)[keyof typeof QuotaUnit];
-
-/**
- * An amount in a quota's unit. A request rate can have a fraction.
- */
-export type QuotaValue = number;
 
 /**
  * Whether a ranking is certainly the true one. See the operation that
@@ -9905,21 +8513,6 @@ export type ResourceId = string;
  * `/v1/organizations/{organizationId}/graph-backups/{backupId}`.
  */
 export type ResourceLocation = string;
-
-/**
- * Current resource utilization and the effective admission limit. Usage may
- * temporarily exceed a lowered limit; existing resources are not removed.
- */
-export interface ResourceQuota {
-  /**
-   * The number of resources currently counted against the limit.
-   */
-  used: Count;
-  /**
-   * The effective resource limit.
-   */
-  limit: Count;
-}
 
 /**
  * What kind of thing an error refers to.
@@ -10309,99 +8902,6 @@ export const Role = {
 export type Role = (typeof Role)[keyof typeof Role];
 
 /**
- * Who may assign a role. An owner can do everything an access admin can.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export const RoleAssigner = {
-  /**
-   * An access admin or an owner.
-   */
-  ACCESS_ADMIN: "accessAdmin",
-  /**
-   * Only an organization owner. Roles assignable only by an owner also
-   * cannot be carried by an invitation.
-   */
-  OWNER: "owner",
-} as const;
-/**
- * Who may assign a role. An owner can do everything an access admin can.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export type RoleAssigner = (typeof RoleAssigner)[keyof typeof RoleAssigner];
-
-/**
- * One principal's roles inside one scope.
- */
-export interface RoleBindingData {
-  /**
-   * The principal kind, including retired API keys in historical bindings.
-   */
-  principalType: PrincipalType;
-  /**
-   * The principal identifier recorded by this binding.
-   */
-  principalId: PrincipalId;
-  /**
-   * The type of resource scope covered by this binding.
-   */
-  scopeType: RoleScopeType;
-  /**
-   * The organization ID for `organization`, the graph ID for `graph`,
-   * the history ID for `history`, or `*` for `allGraphs` and `allHistories`.
-   */
-  scopeId: RoleScopeId;
-  /**
-   * For a `graph` scope, the graph's current name, or the name it had when
-   * it was deleted. Absent for other scopes and when the graph's record is
-   * gone.
-   */
-  graphName?: GraphName;
-  /**
-   * For a `graph` scope, whether the graph still exists. Present exactly
-   * when `graphName` is.
-   */
-  graphStatus?: GraphStatus;
-  /**
-   * The complete role set in this scope.
-   */
-  roles: RoleList;
-  /**
-   * An opaque revision that changes whenever this binding is replaced.
-   */
-  revision: Revision;
-  /**
-   * When the binding was created.
-   */
-  createdAt: DateTime;
-  /**
-   * When the binding last changed.
-   */
-  updatedAt: DateTime;
-}
-
-/**
- * One page of results: at most `MaxResults`.
- */
-export type RoleBindingList = RoleBindingData[];
-
-/**
- * A human-readable summary of a product role.
- */
-export type RoleDescription = string;
-
-/**
- * The complete role set assigned within one binding scope.
- */
-export type RoleList = Role[];
-
-/**
- * The identifier of the role binding's scope. Use the organization,
- * graph, or history identifier for that scope. Use `*` for
- * `allGraphs` or `allHistories`.
- */
-export type RoleScopeId = string;
-
-/**
  * The boundary inside which the roles apply.
  * This enum is open: new values can be added, so keep a value you do not know.
  */
@@ -10432,53 +8932,6 @@ export const RoleScopeType = {
  * This enum is open: new values can be added, so keep a value you do not know.
  */
 export type RoleScopeType = (typeof RoleScopeType)[keyof typeof RoleScopeType];
-
-/**
- * No more than there are scope types.
- */
-export type RoleScopeTypeList = RoleScopeType[];
-
-/**
- * One entry in the role catalogue: what a role is for, where it may be
- * bound, who may hold it, who may hand it out, and what it permits.
- */
-export interface RoleSummary {
-  /**
-   * The stable product role identifier.
-   */
-  role: Role;
-  /**
-   * One sentence on what the role is for, written for a role picker.
-   */
-  description: RoleDescription;
-  /**
-   * The scope types a binding carrying this role may use, in the order
-   * `RoleScopeType` declares them. A role never spans both organization and
-   * graph scopes.
-   */
-  scopeTypes: RoleScopeTypeList;
-  /**
-   * Which kinds of principal may hold the role. Some administrative roles
-   * are for people only.
-   */
-  principalTypes: PrincipalTypeList;
-  /**
-   * The least role a caller needs in order to assign or remove this role.
-   */
-  assignableBy: RoleAssigner;
-  /**
-   * Actions this role can grant across its supported scopes, using the same
-   * names as `allowedActions` in capability discovery. The action's target
-   * must be within the binding's scope. For example, `graphAdmin` grants
-   * `graph:create` only when bound at `allGraphs` scope.
-   */
-  actions: AuthorizationActionList;
-}
-
-/**
- * One page of results: at most `MaxResults`.
- */
-export type RoleSummaryList = RoleSummary[];
 
 /**
  * Query rows in column order. Each row is a list of result values lined up
@@ -10577,9 +9030,9 @@ export type S3ObjectKey = string;
  */
 export const SampleDataset = {
   /**
-   * A small classic: movies, the people who made them, `ACTED_IN` and
-   * `DIRECTED` relationships with role properties. About 250 nodes —
-   * instant, and every tutorial query has an answer.
+   * A small classic: 129 nodes (35 movies and 94 people) and 158 edges
+   * (`ACTED_IN` with role properties, and `DIRECTED`) — instant, and
+   * every tutorial query has an answer.
    */
   MOVIES: "movies",
   /**
@@ -10778,155 +9231,6 @@ export interface SchemaVocabulary {
  * characters.
  */
 export type SearchText = string;
-
-/**
- * Account-owned credential metadata. Never contains a secret.
- */
-export interface ServiceAccountApiKeyData {
-  /**
-   * The service-assigned identifier of this account.
-   */
-  serviceAccountId: ServiceAccountId;
-  /**
-   * The credential's service-assigned identifier.
-   */
-  id: ApiKeyId;
-  /**
-   * A display label describing this credential's purpose.
-   */
-  name: ApiKeyName;
-  /**
-   * A suffix that identifies the secret without revealing it.
-   */
-  hint: ApiKeyHint;
-  /**
-   * The creator snapshot captured at creation.
-   */
-  createdBy?: Actor;
-  /**
-   * When this credential was created.
-   */
-  createdAt: DateTime;
-  /**
-   * When this credential's metadata last changed.
-   */
-  updatedAt: DateTime;
-  /**
-   * The last recorded authentication. Absence does not prove the key is unused.
-   */
-  lastUsedAt?: DateTime;
-  /**
-   * When the credential stops authenticating, or absent without expiry.
-   */
-  expiresAt?: DateTime;
-}
-
-/**
- * One bounded page of credentials belonging to an account.
- */
-export type ServiceAccountApiKeyList = ServiceAccountApiKeyData[];
-
-/**
- * Credential-specific rules within the service-account policy section.
- */
-export interface ServiceAccountCredentialPolicy {
-  /**
-   * The API-key rule, absent when none is configured.
-   */
-  apiKeys?: ApiKeyCredentialPolicy;
-}
-
-/**
- * The credential section replaced by a policy put. Empty sections are refused.
- */
-export interface ServiceAccountCredentialPolicyInput {
-  /**
-   * The required API-key lifetime rule.
-   */
-  apiKeys: ApiKeyCredentialPolicyInput;
-}
-
-/**
- * One service account, including its immutable organization and identifier.
- */
-export interface ServiceAccountData {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The service-assigned identifier of this account.
-   */
-  id: ServiceAccountId;
-  /**
-   * A display label describing the workload.
-   */
-  name: ServiceAccountName;
-  /**
-   * Optional details about the workload.
-   */
-  description?: ServiceAccountDescription;
-  /**
-   * Whether this account is enabled.
-   */
-  status: ServiceAccountStatus;
-  /**
-   * Opaque version of the account record.
-   */
-  revision: Revision;
-  /**
-   * The creator captured when the account was created.
-   */
-  createdBy?: Actor;
-  /**
-   * When the account was created.
-   */
-  createdAt: DateTime;
-  /**
-   * When the account record last changed.
-   */
-  updatedAt: DateTime;
-}
-
-/**
- * Optional details about the workload.
- */
-export type ServiceAccountDescription = string;
-
-/**
- * A service-assigned, opaque workload identifier.
- */
-export type ServiceAccountId = string;
-
-/**
- * One bounded page of service accounts.
- */
-export type ServiceAccountList = ServiceAccountData[];
-
-/**
- * A display label, not a unique address. No control characters.
- */
-export type ServiceAccountName = string;
-
-/**
- * Whether an account is enabled.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export const ServiceAccountStatus = {
-  /**
-   * The account is enabled.
-   */
-  ENABLED: "enabled",
-  /**
-   * The account is disabled.
-   */
-  DISABLED: "disabled",
-} as const;
-/**
- * Whether an account is enabled.
- * This enum is open: new values can be added, so keep a value you do not know.
- */
-export type ServiceAccountStatus = (typeof ServiceAccountStatus)[keyof typeof ServiceAccountStatus];
 
 /**
  * Why a complete answer could not be assembled.
@@ -11463,70 +9767,6 @@ export interface UpdateGraphOutput {
   graph: GraphData;
 }
 
-export interface UpdateOrganizationInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The current revision returned by a resource read. A stale value returns
-   * ConflictException. Read again and reconcile before submitting a new request.
-   */
-  expectedRevision: Revision;
-  /**
-   * The organization's display name.
-   */
-  name: OrganizationName;
-  /**
-   * A token for this logical request. Generated clients supply one when omitted.
-   * Reuse the same token and inputs when retrying a lost response.
-   */
-  clientToken?: ClientToken;
-}
-
-export interface UpdateOrganizationOutput {
-  /**
-   * The organization's current metadata.
-   */
-  organization: OrganizationData;
-}
-
-export interface UpdateServiceAccountInput {
-  /**
-   * The organization that owns the requested resources.
-   */
-  organizationId: OrganizationId;
-  /**
-   * The service-assigned identifier of this account.
-   */
-  serviceAccountId: ServiceAccountId;
-  /**
-   * A display label describing the workload.
-   */
-  name?: ServiceAccountName;
-  /**
-   * Omit to retain the description; send null to clear it.
-   *
-   * Send `null` to clear.
-   */
-  description?: ServiceAccountDescription | null;
-  /**
-   * Whether this account is enabled.
-   */
-  status?: ServiceAccountStatus;
-  /**
-   * The current revision returned by a read of the account.
-   */
-  expectedRevision: Revision;
-}
-
-export interface UpdateServiceAccountOutput {
-  /**
-   * The updated account.
-   */
-  serviceAccount: ServiceAccountData;
-}
-
 /**
  * The files to upload for an import.
  */
@@ -11620,6 +9860,14 @@ export interface UsageDayMeter {
    * Whether this day's usage is final or can still change.
    */
   status: UsageStatus;
+  /**
+   * Base-unit usage for this day: request or unit counts for request and
+   * unit meters, bytes for transfer, import, export, restore and
+   * replication meters, and daily held bytes for storage meters. Backup
+   * and replica storage report the running floored byte-day delta so the
+   * days sum to `MeterTotal.quantity` exactly and settled days stay fixed.
+   */
+  quantity?: Count;
 }
 
 /**
@@ -11758,40 +10006,6 @@ export const UsageStatus = {
  * This enum is open: new values can be added, so keep a value you do not know.
  */
 export type UsageStatus = (typeof UsageStatus)[keyof typeof UsageStatus];
-
-/**
- * The service-assigned identifier of a user, shared across their
- * organization memberships. Treat it as opaque.
- */
-export type UserId = string;
-
-/**
- * A person, as other members of their organization see them.
- */
-export interface UserProfile {
-  /**
-   * Revision for conditional profile updates. A profile that was never
-   * updated reports `0`.
-   */
-  revision: Revision;
-  /**
-   * The user's service-assigned identifier.
-   */
-  id: UserId;
-  /**
-   * The name shown to other organization members.
-   */
-  displayName: DisplayName;
-  /**
-   * The user's email address.
-   */
-  email: EmailAddress;
-  /**
-   * Whether this address has been confirmed. An unverified address can
-   * still be signed in with; it just has not been proven to reach anyone.
-   */
-  emailStatus: EmailStatus;
-}
 
 /**
  * One input field that failed validation.

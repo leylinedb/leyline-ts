@@ -16,10 +16,6 @@ export const S_Actor: Schema = structure(() => ({ actorType: string, actorId: st
 
 export const S_AdditionalBackupRegions: Schema = list(() => string);
 
-export const S_ApiKeyCredentialPolicy: Schema = structure(() => ({ maxLifetimeSeconds: integer(64) }), {  }, ["maxLifetimeSeconds"]);
-
-export const S_ApiKeyCredentialPolicyInput: Schema = structure(() => ({ maxLifetimeSeconds: integer(64) }), {  }, ["maxLifetimeSeconds"]);
-
 export const S_AuditActionList: Schema = list(() => string);
 
 export const S_AuditActor: Schema = structure(() => ({ actorType: string, actorId: string, label: string }), {  }, ["actorType", "actorId"]);
@@ -43,8 +39,6 @@ export const S_AuditSearchExclusionList: Schema = list(() => S_AuditSearchExclus
 export const S_AuditTimelineBucket: Schema = structure(() => ({ from: timestamp("date-time"), to: timestamp("date-time"), succeeded: integer(64), denied: integer(64), failed: integer(64) }), {  }, ["from", "to", "succeeded", "denied", "failed"]);
 
 export const S_AuditTimelineBucketList: Schema = list(() => S_AuditTimelineBucket);
-
-export const S_AuthorizationActionList: Schema = list(() => string);
 
 export const S_BackupRestoreSource: Schema = structure(() => ({ backupId: string }), {  }, ["backupId"]);
 
@@ -116,25 +110,9 @@ export const S_CreateIndexInput: Schema = structure(() => ({ organizationId: str
 
 export const S_CreateIndexOutput: Schema = structure(() => ({ index: S_IndexData }), {  }, ["index"]);
 
-export const S_CreateInvitationInput: Schema = structure(() => ({ organizationId: string, email: string, assignments: S_InvitationAssignmentList, expiresAt: timestamp("date-time"), clientToken: string }), {  }, ["organizationId", "email", "assignments"]);
-
-export const S_CreateInvitationOutput: Schema = structure(() => ({ invitation: S_InvitationData }), {  }, ["invitation"]);
-
-export const S_CreateOrganizationInput: Schema = structure(() => ({ name: string, homeRegion: string, clientToken: string }), {  }, ["name"]);
-
-export const S_CreateOrganizationOutput: Schema = structure(() => ({ organization: S_OrganizationData }), {  }, ["organization"]);
-
 export const S_CreateQueryJobInput: Schema = structure(() => ({ organizationId: string, graphId: string, query: string, readView: S_GraphReadView, clientToken: string, maxCostMicroUsd: integer(64) }), {  }, ["organizationId", "graphId", "query"]);
 
 export const S_CreateQueryJobOutput: Schema = structure(() => ({ job: S_QueryJobData, location: string, retryAfterSeconds: integer(32) }), {  }, ["job", "location"]);
-
-export const S_CreateServiceAccountApiKeyInput: Schema = structure(() => ({ organizationId: string, serviceAccountId: string, name: string, expiresAt: timestamp("date-time"), clientToken: string }), {  }, ["organizationId", "serviceAccountId", "name"]);
-
-export const S_CreateServiceAccountApiKeyOutput: Schema = structure(() => ({ secret: string, apiKey: S_ServiceAccountApiKeyData }), {  }, ["apiKey"]);
-
-export const S_CreateServiceAccountInput: Schema = structure(() => ({ organizationId: string, name: string, description: string, clientToken: string }), {  }, ["organizationId", "name"]);
-
-export const S_CreateServiceAccountOutput: Schema = structure(() => ({ serviceAccount: S_ServiceAccountData }), {  }, ["serviceAccount"]);
 
 export const S_CsvOptions: Schema = structure(() => ({ delimiter: string, quote: string }), {  }, []);
 
@@ -155,24 +133,6 @@ export const S_DeleteGraphInput: Schema = structure(() => ({ organizationId: str
 export const S_DeleteIndexInput: Schema = structure(() => ({ organizationId: string, graphId: string, indexId: string }), {  }, ["organizationId", "graphId", "indexId"]);
 
 export const S_DeleteIndexOutput: Schema = structure(() => ({ generation: integer(64) }), {  }, ["generation"]);
-
-export const S_DeleteInvitationInput: Schema = structure(() => ({ organizationId: string, invitationId: string }), {  }, ["organizationId", "invitationId"]);
-
-export const S_DeleteMemberInput: Schema = structure(() => ({ organizationId: string, userId: string }), {  }, ["organizationId", "userId"]);
-
-export const S_DeleteOrganizationInput: Schema = structure(() => ({ organizationId: string, expectedRevision: string }), {  }, ["organizationId", "expectedRevision"]);
-
-export const S_DeletePrincipalPolicyInput: Schema = structure(() => ({ organizationId: string }), {  }, ["organizationId"]);
-
-export const S_DeleteRoleBindingInput: Schema = structure(() => ({ organizationId: string, principalType: string, principalId: string, scopeType: string, scopeId: string, expectedRevision: string }), {  }, ["organizationId", "principalType", "principalId", "scopeType", "scopeId"]);
-
-export const S_DeleteServiceAccountApiKeyExpirationInput: Schema = structure(() => ({ organizationId: string, serviceAccountId: string, apiKeyId: string }), {  }, ["organizationId", "serviceAccountId", "apiKeyId"]);
-
-export const S_DeleteServiceAccountApiKeyInput: Schema = structure(() => ({ organizationId: string, serviceAccountId: string, apiKeyId: string }), {  }, ["organizationId", "serviceAccountId", "apiKeyId"]);
-
-export const S_DeleteServiceAccountInput: Schema = structure(() => ({ organizationId: string, serviceAccountId: string, expectedRevision: string }), {  }, ["organizationId", "serviceAccountId", "expectedRevision"]);
-
-export const S_DeleteSpendCapInput: Schema = structure(() => ({ organizationId: string }), {  }, ["organizationId"]);
 
 export const S_EstimateQueryInput: Schema = structure(() => ({ organizationId: string, graphId: string, query: string, parameters: S_QueryParameters, readView: S_GraphReadView }), {  }, ["organizationId", "graphId", "query"]);
 
@@ -262,33 +222,13 @@ export const S_GetIndexInput: Schema = structure(() => ({ organizationId: string
 
 export const S_GetIndexOutput: Schema = structure(() => ({ index: S_IndexData }), {  }, ["index"]);
 
-export const S_GetMemberInput: Schema = structure(() => ({ organizationId: string, userId: string }), {  }, ["organizationId", "userId"]);
-
-export const S_GetMemberOutput: Schema = structure(() => ({ member: S_MemberData }), {  }, ["member"]);
-
-export const S_GetOrganizationInput: Schema = structure(() => ({ organizationId: string }), {  }, ["organizationId"]);
-
 export const S_GetOrganizationMetricsInput: Schema = structure(() => ({ organizationId: string, startsAfter: timestamp("date-time"), startsBefore: timestamp("date-time"), periodSeconds: integer(32), nextToken: string, maxResults: integer(32) }), {  }, ["organizationId"]);
 
 export const S_GetOrganizationMetricsOutput: Schema = structure(() => ({ periodSeconds: integer(32), startsAfter: timestamp("date-time"), startsBefore: timestamp("date-time"), completeBefore: timestamp("date-time"), summary: S_MetricTotals, previousSummary: S_MetricTotals, periods: S_MetricPeriodList, nextToken: string }), {  }, ["periodSeconds", "startsAfter", "startsBefore", "completeBefore", "summary", "periods"]);
 
-export const S_GetOrganizationOutput: Schema = structure(() => ({ organization: S_OrganizationData }), {  }, ["organization"]);
-
-export const S_GetPrincipalPolicyInput: Schema = structure(() => ({ organizationId: string }), {  }, ["organizationId"]);
-
-export const S_GetPrincipalPolicyOutput: Schema = structure(() => ({ principalPolicy: S_PrincipalPolicyData }), {  }, []);
-
 export const S_GetQueryJobInput: Schema = structure(() => ({ organizationId: string, graphId: string, jobId: string }), {  }, ["organizationId", "graphId", "jobId"]);
 
 export const S_GetQueryJobOutput: Schema = structure(() => ({ job: S_QueryJobData, retryAfterSeconds: integer(32) }), {  }, ["job"]);
-
-export const S_GetServiceAccountApiKeyInput: Schema = structure(() => ({ organizationId: string, serviceAccountId: string, apiKeyId: string }), {  }, ["organizationId", "serviceAccountId", "apiKeyId"]);
-
-export const S_GetServiceAccountApiKeyOutput: Schema = structure(() => ({ apiKey: S_ServiceAccountApiKeyData }), {  }, ["apiKey"]);
-
-export const S_GetServiceAccountInput: Schema = structure(() => ({ organizationId: string, serviceAccountId: string }), {  }, ["organizationId", "serviceAccountId"]);
-
-export const S_GetServiceAccountOutput: Schema = structure(() => ({ serviceAccount: S_ServiceAccountData }), {  }, ["serviceAccount"]);
 
 export const S_GetSpendCapInput: Schema = structure(() => ({ organizationId: string }), {  }, ["organizationId"]);
 
@@ -432,14 +372,6 @@ export const S_IndexUsageList: Schema = list(() => S_IndexUsage);
 
 export const S_InternalServerException: Schema = structure(() => ({ requestId: string, message: string, retryAfterSeconds: integer(32) }), {  }, ["message"]);
 
-export const S_InvitationAssignment: Schema = structure(() => ({ scopeType: string, scopeId: string, roles: S_RoleList }), {  }, ["scopeType", "scopeId", "roles"]);
-
-export const S_InvitationAssignmentList: Schema = list(() => S_InvitationAssignment);
-
-export const S_InvitationData: Schema = structure(() => ({ id: string, email: string, assignments: S_InvitationAssignmentList, status: string, deliveryStatus: string, createdAt: timestamp("date-time"), expiresAt: timestamp("date-time"), acceptedAt: timestamp("date-time"), revokedAt: timestamp("date-time") }), {  }, ["id", "email", "assignments", "status", "deliveryStatus", "createdAt", "expiresAt"]);
-
-export const S_InvitationList: Schema = list(() => S_InvitationData);
-
 export const S_JobsFinished: Schema = structure(() => ({ kind: string, outcome: string, count: integer(64), totalSeconds: integer(64) }), {  }, ["kind", "outcome", "count", "totalSeconds"]);
 
 export const S_JobsFinishedList: Schema = list(() => S_JobsFinished);
@@ -492,18 +424,6 @@ export const S_ListIndexesInput: Schema = structure(() => ({ organizationId: str
 
 export const S_ListIndexesOutput: Schema = structure(() => ({ indexes: S_IndexList, nextToken: string }), {  }, ["indexes"]);
 
-export const S_ListInvitationsInput: Schema = structure(() => ({ organizationId: string, nextToken: string, maxResults: integer(32) }), {  }, ["organizationId"]);
-
-export const S_ListInvitationsOutput: Schema = structure(() => ({ invitations: S_InvitationList, nextToken: string }), {  }, ["invitations"]);
-
-export const S_ListMembersInput: Schema = structure(() => ({ organizationId: string, search: string, nextToken: string, maxResults: integer(32) }), {  }, ["organizationId"]);
-
-export const S_ListMembersOutput: Schema = structure(() => ({ members: S_MemberList, total: S_ListTotal, nextToken: string }), {  }, ["members", "total"]);
-
-export const S_ListOrganizationsInput: Schema = structure(() => ({ nextToken: string, maxResults: integer(32) }), {  }, []);
-
-export const S_ListOrganizationsOutput: Schema = structure(() => ({ organizations: S_OrganizationList, nextToken: string }), {  }, ["organizations"]);
-
 export const S_ListQueryJobResultsInput: Schema = structure(() => ({ organizationId: string, graphId: string, jobId: string, maxResults: integer(32), nextToken: string }), {  }, ["organizationId", "graphId", "jobId"]);
 
 export const S_ListQueryJobResultsOutput: Schema = structure(() => ({ columns: S_ColumnList, rows: S_RowList, readView: S_ResolvedGraphReadView, nextToken: string }), {  }, ["columns", "rows", "readView"]);
@@ -511,10 +431,6 @@ export const S_ListQueryJobResultsOutput: Schema = structure(() => ({ columns: S
 export const S_ListQueryJobsInput: Schema = structure(() => ({ organizationId: string, graphId: string, status: S_QueryJobStatuses, nextToken: string, maxResults: integer(32) }), {  }, ["organizationId", "graphId"]);
 
 export const S_ListQueryJobsOutput: Schema = structure(() => ({ jobs: S_QueryJobList, nextToken: string }), {  }, ["jobs"]);
-
-export const S_ListQuotasInput: Schema = structure(() => ({ organizationId: string }), {  }, ["organizationId"]);
-
-export const S_ListQuotasOutput: Schema = structure(() => ({ quotas: S_QuotaSummaryList }), {  }, ["quotas"]);
 
 export const S_ListRatesInput: Schema = structure(() => ({ organizationId: string, nextToken: string, maxResults: integer(32) }), {  }, ["organizationId"]);
 
@@ -524,24 +440,6 @@ export const S_ListRegionsInput: Schema = structure(() => ({ nextToken: string, 
 
 export const S_ListRegionsOutput: Schema = structure(() => ({ regions: S_RegionSummaryList, nextToken: string }), {  }, ["regions"]);
 
-export const S_ListRoleBindingsInput: Schema = structure(() => ({ organizationId: string, principalType: string, principalId: string, scopeType: string, scopeId: string, nextToken: string, maxResults: integer(32) }), {  }, ["organizationId"]);
-
-export const S_ListRoleBindingsOutput: Schema = structure(() => ({ roleBindings: S_RoleBindingList, total: S_ListTotal, nextToken: string }), {  }, ["roleBindings", "total"]);
-
-export const S_ListRolesInput: Schema = structure(() => ({ organizationId: string, nextToken: string, maxResults: integer(32) }), {  }, ["organizationId"]);
-
-export const S_ListRolesOutput: Schema = structure(() => ({ roles: S_RoleSummaryList, nextToken: string }), {  }, ["roles"]);
-
-export const S_ListServiceAccountApiKeysInput: Schema = structure(() => ({ organizationId: string, serviceAccountId: string, search: string, nextToken: string, maxResults: integer(32) }), {  }, ["organizationId", "serviceAccountId"]);
-
-export const S_ListServiceAccountApiKeysOutput: Schema = structure(() => ({ apiKeys: S_ServiceAccountApiKeyList, total: S_ListTotal, nextToken: string }), {  }, ["apiKeys", "total"]);
-
-export const S_ListServiceAccountsInput: Schema = structure(() => ({ organizationId: string, nextToken: string, maxResults: integer(32) }), {  }, ["organizationId"]);
-
-export const S_ListServiceAccountsOutput: Schema = structure(() => ({ serviceAccounts: S_ServiceAccountList, nextToken: string }), {  }, ["serviceAccounts"]);
-
-export const S_ListTotal: Schema = structure(() => ({ count: integer(64), accuracy: string }), {  }, ["count", "accuracy"]);
-
 export const S_ListUsageDaysInput: Schema = structure(() => ({ organizationId: string, month: string, nextToken: string, maxResults: integer(32) }), {  }, ["organizationId"]);
 
 export const S_ListUsageDaysOutput: Schema = structure(() => ({ month: string, days: S_UsageDayList, nextToken: string }), {  }, ["month", "days"]);
@@ -550,11 +448,7 @@ export const S_ListUsageLineItemsInput: Schema = structure(() => ({ organization
 
 export const S_ListUsageLineItemsOutput: Schema = structure(() => ({ month: string, lineItems: S_UsageLineItemList, nextToken: string }), {  }, ["month", "lineItems"]);
 
-export const S_MemberData: Schema = structure(() => ({ user: S_UserProfile, status: string, createdAt: timestamp("date-time"), updatedAt: timestamp("date-time"), lastUsedAt: timestamp("date-time") }), {  }, ["user", "status", "createdAt", "updatedAt"]);
-
-export const S_MemberList: Schema = list(() => S_MemberData);
-
-export const S_MeterTotal: Schema = structure(() => ({ meterId: string, unit: string, usageMilliUnits: integer(64), costMicroUsd: integer(64), settledThrough: string }), {  }, ["meterId", "unit", "usageMilliUnits", "costMicroUsd"]);
+export const S_MeterTotal: Schema = structure(() => ({ meterId: string, unit: string, usageMilliUnits: integer(64), costMicroUsd: integer(64), settledThrough: string, quantity: integer(64) }), {  }, ["meterId", "unit", "usageMilliUnits", "costMicroUsd"]);
 
 export const S_MeterTotalList: Schema = list(() => S_MeterTotal);
 
@@ -578,23 +472,11 @@ export const S_NodeLabels: Schema = list(() => string);
 
 export const S_NodeValue: Schema = structure(() => ({ key: string, labels: S_NodeLabels, props: S_ResultProperties }), {  }, ["key", "labels", "props"]);
 
-export const S_OrganizationData: Schema = structure(() => ({ id: string, revision: string, name: string, homeRegion: string, status: string, graphQuota: S_ResourceQuota, createdAt: timestamp("date-time"), updatedAt: timestamp("date-time") }), {  }, ["id", "revision", "name", "homeRegion", "status", "createdAt", "updatedAt"]);
-
-export const S_OrganizationList: Schema = list(() => S_OrganizationData);
-
 export const S_PathNodes: Schema = list(() => string);
 
 export const S_PathRelationships: Schema = list(() => S_RelationshipValue);
 
 export const S_PathValue: Schema = structure(() => ({ nodes: S_PathNodes, relationships: S_PathRelationships }), {  }, ["nodes", "relationships"]);
-
-export const S_PrincipalPolicyData: Schema = structure(() => ({ serviceAccounts: S_ServiceAccountCredentialPolicy, updatedAt: timestamp("date-time"), updatedBy: S_AuditActor }), {  }, []);
-
-export const S_PrincipalTypeList: Schema = list(() => string);
-
-export const S_PutAuditConfigurationInput: Schema = structure(() => ({ organizationId: string, metadataReads: boolean, dataAccess: boolean }), {  }, ["organizationId", "metadataReads", "dataAccess"]);
-
-export const S_PutAuditConfigurationOutput: Schema = structure(() => ({ configuration: S_AuditConfigurationData }), {  }, ["configuration"]);
 
 export const S_PutGraphGroupMembershipInput: Schema = structure(() => ({ organizationId: string, graphId: string, groupId: string, expectedRevision: string, clientToken: string }), {  }, ["organizationId", "graphId", "expectedRevision"]);
 
@@ -603,26 +485,6 @@ export const S_PutGraphGroupMembershipOutput: Schema = structure(() => ({ graphI
 export const S_PutGraphHistoryPolicyInput: Schema = structure(() => ({ organizationId: string, graphId: string, expectedRevision: string, policy: S_HistoryPolicy, clientToken: string }), {  }, ["organizationId", "graphId", "expectedRevision", "policy"]);
 
 export const S_PutGraphHistoryPolicyOutput: Schema = structure(() => ({ policy: S_GraphHistoryPolicyData }), {  }, ["policy"]);
-
-export const S_PutMemberInput: Schema = structure(() => ({ organizationId: string, userId: string, status: string }), {  }, ["organizationId", "userId", "status"]);
-
-export const S_PutMemberOutput: Schema = structure(() => ({ member: S_MemberData }), {  }, ["member"]);
-
-export const S_PutPrincipalPolicyInput: Schema = structure(() => ({ organizationId: string, serviceAccounts: S_ServiceAccountCredentialPolicyInput }), {  }, ["organizationId", "serviceAccounts"]);
-
-export const S_PutPrincipalPolicyOutput: Schema = structure(() => ({ principalPolicy: S_PrincipalPolicyData }), {  }, ["principalPolicy"]);
-
-export const S_PutRoleBindingInput: Schema = structure(() => ({ organizationId: string, principalType: string, principalId: string, scopeType: string, scopeId: string, roles: S_RoleList, expectedRevision: string }), {  }, ["organizationId", "principalType", "principalId", "scopeType", "scopeId", "roles"]);
-
-export const S_PutRoleBindingOutput: Schema = structure(() => ({ roleBinding: S_RoleBindingData }), {  }, ["roleBinding"]);
-
-export const S_PutServiceAccountApiKeyExpirationInput: Schema = structure(() => ({ organizationId: string, serviceAccountId: string, apiKeyId: string, expiresAt: timestamp("date-time") }), {  }, ["organizationId", "serviceAccountId", "apiKeyId", "expiresAt"]);
-
-export const S_PutServiceAccountApiKeyExpirationOutput: Schema = structure(() => ({ apiKey: S_ServiceAccountApiKeyData }), {  }, ["apiKey"]);
-
-export const S_PutSpendCapInput: Schema = structure(() => ({ organizationId: string, monthlyLimitMicroUsd: integer(64) }), {  }, ["organizationId", "monthlyLimitMicroUsd"]);
-
-export const S_PutSpendCapOutput: Schema = structure(() => ({ spendCap: S_SpendCapData }), {  }, ["spendCap"]);
 
 export const S_QueryJobData: Schema = structure(() => ({ id: string, query: string, status: string, failureReason: string, result: S_QueryJobResult, summary: S_QueryJobSummary, estimatedReadUnits: integer(64), readUnits: integer(64), createdAt: timestamp("date-time"), updatedAt: timestamp("date-time"), usageOutcome: string, computeUnits: integer(64), maxCostMicroUsd: integer(64) }), {  }, ["id", "query", "status", "createdAt", "updatedAt"]);
 
@@ -641,10 +503,6 @@ export const S_QueryJobSummary: Schema = structure(() => ({ completedIterations:
 export const S_QueryParameters: Schema = map(() => S_ResultValue, { sparse: true });
 
 export const S_QueryStats: Schema = structure(() => ({ executionTimeMicroseconds: integer(64), graphOpenTimeMicroseconds: integer(64), readUnits: integer(64), cold: boolean }), {  }, ["executionTimeMicroseconds", "readUnits"]);
-
-export const S_QuotaSummary: Schema = structure(() => ({ quotaCode: string, unit: string, defaultValue: number, appliedValue: number, defaultBurst: number, appliedBurst: number, adjustable: boolean }), {  }, ["quotaCode", "unit", "defaultValue", "appliedValue", "adjustable"]);
-
-export const S_QuotaSummaryList: Schema = list(() => S_QuotaSummary);
 
 export const S_Rate: Schema = structure(() => ({ meterId: string, unit: string, source: string, effectiveFrom: string, tiers: S_RateTierList, tierPool: string }), {  }, ["meterId", "unit", "source", "effectiveFrom", "tiers"]);
 
@@ -668,8 +526,6 @@ export const S_ResolvedGraphReadView: Schema = structure(() => ({ historyId: str
 
 export const S_ResourceNotFoundException: Schema = structure(() => ({ requestId: string, message: string, resourceType: string, resourceId: string }), {  }, ["message"]);
 
-export const S_ResourceQuota: Schema = structure(() => ({ used: integer(64), limit: integer(64) }), {  }, ["used", "limit"]);
-
 export const S_RestoreCarried: Schema = structure(() => ({ policy: boolean }), {  }, ["policy"]);
 
 export const S_ResultProperties: Schema = map(() => S_ResultValue, { sparse: true });
@@ -683,18 +539,6 @@ export const S_ResultValues: Schema = list(() => S_ResultValue, { sparse: true, 
 export const S_RevertGraphInput: Schema = structure(() => ({ organizationId: string, graphId: string, readView: S_HistoricalReadView, clientToken: string }), {  }, ["organizationId", "graphId", "readView"]);
 
 export const S_RevertGraphOutput: Schema = structure(() => ({ write: S_WriteData, readView: S_ResolvedGraphReadView }), {  }, ["write", "readView"]);
-
-export const S_RoleBindingData: Schema = structure(() => ({ principalType: string, principalId: string, scopeType: string, scopeId: string, graphName: string, graphStatus: string, roles: S_RoleList, revision: string, createdAt: timestamp("date-time"), updatedAt: timestamp("date-time") }), {  }, ["principalType", "principalId", "scopeType", "scopeId", "roles", "revision", "createdAt", "updatedAt"]);
-
-export const S_RoleBindingList: Schema = list(() => S_RoleBindingData);
-
-export const S_RoleList: Schema = list(() => string);
-
-export const S_RoleScopeTypeList: Schema = list(() => string);
-
-export const S_RoleSummary: Schema = structure(() => ({ role: string, description: string, scopeTypes: S_RoleScopeTypeList, principalTypes: S_PrincipalTypeList, assignableBy: string, actions: S_AuthorizationActionList }), {  }, ["role", "description", "scopeTypes", "principalTypes", "assignableBy", "actions"]);
-
-export const S_RoleSummaryList: Schema = list(() => S_RoleSummary);
 
 export const S_RowList: Schema = list(() => S_ResultRow);
 
@@ -711,18 +555,6 @@ export const S_SchemaPreviewNode: Schema = structure(() => ({ id: string, label:
 export const S_SchemaPreviewNodeList: Schema = list(() => S_SchemaPreviewNode);
 
 export const S_SchemaVocabulary: Schema = structure(() => ({ nodeLabels: S_NodeLabelList, edgeTypes: S_NameList, properties: S_NameList, edgeProperties: S_NameList, completeness: string }), {  }, ["nodeLabels", "edgeTypes", "properties", "edgeProperties", "completeness"]);
-
-export const S_ServiceAccountApiKeyData: Schema = structure(() => ({ serviceAccountId: string, id: string, name: string, hint: string, createdBy: S_Actor, createdAt: timestamp("date-time"), updatedAt: timestamp("date-time"), lastUsedAt: timestamp("date-time"), expiresAt: timestamp("date-time") }), {  }, ["serviceAccountId", "id", "name", "hint", "createdAt", "updatedAt"]);
-
-export const S_ServiceAccountApiKeyList: Schema = list(() => S_ServiceAccountApiKeyData);
-
-export const S_ServiceAccountCredentialPolicy: Schema = structure(() => ({ apiKeys: S_ApiKeyCredentialPolicy }), {  }, []);
-
-export const S_ServiceAccountCredentialPolicyInput: Schema = structure(() => ({ apiKeys: S_ApiKeyCredentialPolicyInput }), {  }, ["apiKeys"]);
-
-export const S_ServiceAccountData: Schema = structure(() => ({ organizationId: string, id: string, name: string, description: string, status: string, revision: string, createdBy: S_Actor, createdAt: timestamp("date-time"), updatedAt: timestamp("date-time") }), {  }, ["organizationId", "id", "name", "status", "revision", "createdAt", "updatedAt"]);
-
-export const S_ServiceAccountList: Schema = list(() => S_ServiceAccountData);
 
 export const S_ServiceQuotaExceededException: Schema = structure(() => ({ requestId: string, message: string, quotaCode: string, resourceType: string, resourceId: string, month: string, monthlyLimitMicroUsd: integer(64) }), {  }, ["message", "quotaCode"]);
 
@@ -774,14 +606,6 @@ export const S_UpdateGraphInput: Schema = structure(() => ({ organizationId: str
 
 export const S_UpdateGraphOutput: Schema = structure(() => ({ graph: S_GraphData }), {  }, ["graph"]);
 
-export const S_UpdateOrganizationInput: Schema = structure(() => ({ organizationId: string, expectedRevision: string, name: string, clientToken: string }), {  }, ["organizationId", "expectedRevision", "name"]);
-
-export const S_UpdateOrganizationOutput: Schema = structure(() => ({ organization: S_OrganizationData }), {  }, ["organization"]);
-
-export const S_UpdateServiceAccountInput: Schema = structure(() => ({ organizationId: string, serviceAccountId: string, name: string, description: string, status: string, expectedRevision: string }), {  }, ["organizationId", "serviceAccountId", "expectedRevision"]);
-
-export const S_UpdateServiceAccountOutput: Schema = structure(() => ({ serviceAccount: S_ServiceAccountData }), {  }, ["serviceAccount"]);
-
 export const S_UploadImportSource: Schema = structure(() => ({ files: S_ImportFileList }), {  }, ["files"]);
 
 export const S_UploadImportSourceState: Schema = structure(() => ({ files: S_ImportFileStateList }), {  }, ["files"]);
@@ -792,7 +616,7 @@ export const S_UsageDay: Schema = structure(() => ({ date: string, meters: S_Usa
 
 export const S_UsageDayList: Schema = list(() => S_UsageDay);
 
-export const S_UsageDayMeter: Schema = structure(() => ({ meterId: string, unit: string, usageMilliUnits: integer(64), costMicroUsd: integer(64), status: string }), {  }, ["meterId", "unit", "usageMilliUnits", "costMicroUsd", "status"]);
+export const S_UsageDayMeter: Schema = structure(() => ({ meterId: string, unit: string, usageMilliUnits: integer(64), costMicroUsd: integer(64), status: string, quantity: integer(64) }), {  }, ["meterId", "unit", "usageMilliUnits", "costMicroUsd", "status"]);
 
 export const S_UsageDayMeterList: Schema = list(() => S_UsageDayMeter);
 
@@ -805,8 +629,6 @@ export const S_UsageLineItemList: Schema = list(() => S_UsageLineItem);
 export const S_UsageLineMeter: Schema = structure(() => ({ meterId: string, region: string, quantity: integer(64), costMicroUsd: integer(64), marginalPriceMicroUsdPerUnit: integer(64) }), {  }, ["meterId", "quantity", "costMicroUsd"]);
 
 export const S_UsageLineMeterList: Schema = list(() => S_UsageLineMeter);
-
-export const S_UserProfile: Schema = structure(() => ({ revision: string, id: string, displayName: string, email: string, emailStatus: string }), {  }, ["revision", "id", "displayName", "email", "emailStatus"]);
 
 export const S_ValidationException: Schema = structure(() => ({ requestId: string, message: string, reason: string, fieldList: S_ValidationExceptionFieldList, writeId: string }), {  }, ["message", "reason"]);
 
@@ -1001,36 +823,6 @@ export const CreateIndex: OperationSpec = {
   retrySafe: true,
 };
 
-export const CreateInvitation: OperationSpec = {
-  name: "CreateInvitation",
-  method: "POST",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "invitations"],
-  input: S_CreateInvitationInput,
-  body: ["email", "assignments", "expiresAt", "clientToken"],
-  output: { body: true, schema: S_CreateInvitationOutput },
-  errors: ["ConflictException", "ResourceNotFoundException", "ServiceQuotaExceededException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  idempotencyToken: "clientToken",
-  retrySafe: true,
-};
-
-export const CreateOrganization: OperationSpec = {
-  name: "CreateOrganization",
-  method: "POST",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations"],
-  input: S_CreateOrganizationInput,
-  body: ["name", "homeRegion", "clientToken"],
-  output: { body: true, schema: S_CreateOrganizationOutput },
-  errors: ["ConflictException", "ServiceQuotaExceededException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  idempotencyToken: "clientToken",
-  retrySafe: true,
-};
-
 export const CreateQueryJob: OperationSpec = {
   name: "CreateQueryJob",
   method: "POST",
@@ -1042,36 +834,6 @@ export const CreateQueryJob: OperationSpec = {
   body: ["query", "readView", "clientToken", "maxCostMicroUsd"],
   output: { body: true, schema: S_CreateQueryJobOutput, headers: [["location", "Location"], ["retryAfterSeconds", "Retry-After", integer(32)]] },
   errors: ["ConflictException", "ResourceNotFoundException", "ServiceQuotaExceededException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  idempotencyToken: "clientToken",
-  retrySafe: true,
-};
-
-export const CreateServiceAccount: OperationSpec = {
-  name: "CreateServiceAccount",
-  method: "POST",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "service-accounts"],
-  input: S_CreateServiceAccountInput,
-  body: ["name", "description", "clientToken"],
-  output: { body: true, schema: S_CreateServiceAccountOutput },
-  errors: ["ConflictException", "ServiceQuotaExceededException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  idempotencyToken: "clientToken",
-  retrySafe: true,
-};
-
-export const CreateServiceAccountApiKey: OperationSpec = {
-  name: "CreateServiceAccountApiKey",
-  method: "POST",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "service-accounts", { label: "serviceAccountId" }, "api-keys"],
-  input: S_CreateServiceAccountApiKeyInput,
-  body: ["name", "expiresAt", "clientToken"],
-  output: { body: true, schema: S_CreateServiceAccountApiKeyOutput },
-  errors: ["ResourceNotFoundException", "ConflictException", "ServiceQuotaExceededException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
   idempotencyToken: "clientToken",
   retrySafe: true,
 };
@@ -1149,117 +911,6 @@ export const DeleteIndex: OperationSpec = {
   path: ["v1", "organizations", { label: "organizationId" }, "graphs", { label: "graphId" }, "indexes", { label: "indexId" }],
   input: S_DeleteIndexInput,
   output: { body: true, schema: S_DeleteIndexOutput },
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const DeleteInvitation: OperationSpec = {
-  name: "DeleteInvitation",
-  method: "DELETE",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "invitations", { label: "invitationId" }],
-  input: S_DeleteInvitationInput,
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const DeleteMember: OperationSpec = {
-  name: "DeleteMember",
-  method: "DELETE",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "members", { label: "userId" }],
-  input: S_DeleteMemberInput,
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const DeleteOrganization: OperationSpec = {
-  name: "DeleteOrganization",
-  method: "DELETE",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }],
-  input: S_DeleteOrganizationInput,
-  headers: [["expectedRevision", "Leyline-Expected-Revision"]],
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const DeletePrincipalPolicy: OperationSpec = {
-  name: "DeletePrincipalPolicy",
-  method: "DELETE",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "principal-policy"],
-  input: S_DeletePrincipalPolicyInput,
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const DeleteRoleBinding: OperationSpec = {
-  name: "DeleteRoleBinding",
-  method: "DELETE",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "role-bindings", { label: "principalType" }, { label: "principalId" }, { label: "scopeType" }, { label: "scopeId" }],
-  input: S_DeleteRoleBindingInput,
-  headers: [["expectedRevision", "Leyline-Expected-Revision"]],
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const DeleteServiceAccount: OperationSpec = {
-  name: "DeleteServiceAccount",
-  method: "DELETE",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "service-accounts", { label: "serviceAccountId" }],
-  input: S_DeleteServiceAccountInput,
-  headers: [["expectedRevision", "Leyline-Expected-Revision"]],
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const DeleteServiceAccountApiKey: OperationSpec = {
-  name: "DeleteServiceAccountApiKey",
-  method: "DELETE",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "service-accounts", { label: "serviceAccountId" }, "api-keys", { label: "apiKeyId" }],
-  input: S_DeleteServiceAccountApiKeyInput,
-  errors: ["ResourceNotFoundException", "ConflictException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const DeleteServiceAccountApiKeyExpiration: OperationSpec = {
-  name: "DeleteServiceAccountApiKeyExpiration",
-  method: "DELETE",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "service-accounts", { label: "serviceAccountId" }, "api-keys", { label: "apiKeyId" }, "expiration"],
-  input: S_DeleteServiceAccountApiKeyExpirationInput,
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const DeleteSpendCap: OperationSpec = {
-  name: "DeleteSpendCap",
-  method: "DELETE",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "spend-cap"],
-  input: S_DeleteSpendCapInput,
   errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
   retrySafe: true,
 };
@@ -1503,32 +1154,6 @@ export const GetIndex: OperationSpec = {
   retrySafe: true,
 };
 
-export const GetMember: OperationSpec = {
-  name: "GetMember",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "members", { label: "userId" }],
-  input: S_GetMemberInput,
-  output: { body: true, schema: S_GetMemberOutput },
-  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const GetOrganization: OperationSpec = {
-  name: "GetOrganization",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }],
-  input: S_GetOrganizationInput,
-  output: { body: true, schema: S_GetOrganizationOutput },
-  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
 export const GetOrganizationMetrics: OperationSpec = {
   name: "GetOrganizationMetrics",
   method: "GET",
@@ -1543,19 +1168,6 @@ export const GetOrganizationMetrics: OperationSpec = {
   retrySafe: true,
 };
 
-export const GetPrincipalPolicy: OperationSpec = {
-  name: "GetPrincipalPolicy",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "principal-policy"],
-  input: S_GetPrincipalPolicyInput,
-  output: { body: true, schema: S_GetPrincipalPolicyOutput },
-  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
 export const GetQueryJob: OperationSpec = {
   name: "GetQueryJob",
   method: "GET",
@@ -1565,32 +1177,6 @@ export const GetQueryJob: OperationSpec = {
   path: ["v1", "organizations", { label: "organizationId" }, "graphs", { label: "graphId" }, "query-jobs", { label: "jobId" }],
   input: S_GetQueryJobInput,
   output: { body: true, schema: S_GetQueryJobOutput, headers: [["retryAfterSeconds", "Retry-After", integer(32)]] },
-  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const GetServiceAccount: OperationSpec = {
-  name: "GetServiceAccount",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "service-accounts", { label: "serviceAccountId" }],
-  input: S_GetServiceAccountInput,
-  output: { body: true, schema: S_GetServiceAccountOutput },
-  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const GetServiceAccountApiKey: OperationSpec = {
-  name: "GetServiceAccountApiKey",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "service-accounts", { label: "serviceAccountId" }, "api-keys", { label: "apiKeyId" }],
-  input: S_GetServiceAccountApiKeyInput,
-  output: { body: true, schema: S_GetServiceAccountApiKeyOutput },
   errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
   retrySafe: true,
 };
@@ -1789,48 +1375,6 @@ export const ListIndexes: OperationSpec = {
   retrySafe: true,
 };
 
-export const ListInvitations: OperationSpec = {
-  name: "ListInvitations",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "invitations"],
-  input: S_ListInvitationsInput,
-  query: [["nextToken", "nextToken"], ["maxResults", "maxResults", integer(32)]],
-  output: { body: true, schema: S_ListInvitationsOutput },
-  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const ListMembers: OperationSpec = {
-  name: "ListMembers",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "members"],
-  input: S_ListMembersInput,
-  query: [["search", "search"], ["nextToken", "nextToken"], ["maxResults", "maxResults", integer(32)]],
-  output: { body: true, schema: S_ListMembersOutput },
-  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const ListOrganizations: OperationSpec = {
-  name: "ListOrganizations",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations"],
-  input: S_ListOrganizationsInput,
-  query: [["nextToken", "nextToken"], ["maxResults", "maxResults", integer(32)]],
-  output: { body: true, schema: S_ListOrganizationsOutput },
-  errors: ["AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
 export const ListQueryJobResults: OperationSpec = {
   name: "ListQueryJobResults",
   method: "GET",
@@ -1855,19 +1399,6 @@ export const ListQueryJobs: OperationSpec = {
   input: S_ListQueryJobsInput,
   query: [["status", "status", list(string)], ["nextToken", "nextToken"], ["maxResults", "maxResults", integer(32)]],
   output: { body: true, schema: S_ListQueryJobsOutput },
-  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const ListQuotas: OperationSpec = {
-  name: "ListQuotas",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "quotas"],
-  input: S_ListQuotasInput,
-  output: { body: true, schema: S_ListQuotasOutput },
   errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
   retrySafe: true,
 };
@@ -1900,62 +1431,6 @@ export const ListRegions: OperationSpec = {
   retrySafe: true,
 };
 
-export const ListRoleBindings: OperationSpec = {
-  name: "ListRoleBindings",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "role-bindings"],
-  input: S_ListRoleBindingsInput,
-  query: [["principalType", "principalType"], ["principalId", "principalId"], ["scopeType", "scopeType"], ["scopeId", "scopeId"], ["nextToken", "nextToken"], ["maxResults", "maxResults", integer(32)]],
-  output: { body: true, schema: S_ListRoleBindingsOutput },
-  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const ListRoles: OperationSpec = {
-  name: "ListRoles",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "roles"],
-  input: S_ListRolesInput,
-  query: [["nextToken", "nextToken"], ["maxResults", "maxResults", integer(32)]],
-  output: { body: true, schema: S_ListRolesOutput },
-  errors: ["AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const ListServiceAccountApiKeys: OperationSpec = {
-  name: "ListServiceAccountApiKeys",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "service-accounts", { label: "serviceAccountId" }, "api-keys"],
-  input: S_ListServiceAccountApiKeysInput,
-  query: [["search", "search"], ["nextToken", "nextToken"], ["maxResults", "maxResults", integer(32)]],
-  output: { body: true, schema: S_ListServiceAccountApiKeysOutput },
-  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const ListServiceAccounts: OperationSpec = {
-  name: "ListServiceAccounts",
-  method: "GET",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "service-accounts"],
-  input: S_ListServiceAccountsInput,
-  query: [["nextToken", "nextToken"], ["maxResults", "maxResults", integer(32)]],
-  output: { body: true, schema: S_ListServiceAccountsOutput },
-  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
 export const ListUsageDays: OperationSpec = {
   name: "ListUsageDays",
   method: "GET",
@@ -1981,20 +1456,6 @@ export const ListUsageLineItems: OperationSpec = {
   query: [["month", "month"], ["graphId", "graphId"], ["nextToken", "nextToken"], ["maxResults", "maxResults", integer(32)]],
   output: { body: true, schema: S_ListUsageLineItemsOutput },
   errors: ["ServiceUnavailableException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const PutAuditConfiguration: OperationSpec = {
-  name: "PutAuditConfiguration",
-  method: "PUT",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "audit", "configuration"],
-  input: S_PutAuditConfigurationInput,
-  body: ["metadataReads", "dataAccess"],
-  output: { body: true, schema: S_PutAuditConfigurationOutput },
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
   retrySafe: true,
 };
 
@@ -2027,77 +1488,6 @@ export const PutGraphHistoryPolicy: OperationSpec = {
   output: { body: true, schema: S_PutGraphHistoryPolicyOutput },
   errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
   idempotencyToken: "clientToken",
-  retrySafe: true,
-};
-
-export const PutMember: OperationSpec = {
-  name: "PutMember",
-  method: "PUT",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "members", { label: "userId" }],
-  input: S_PutMemberInput,
-  body: ["status"],
-  output: { body: true, schema: S_PutMemberOutput },
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const PutPrincipalPolicy: OperationSpec = {
-  name: "PutPrincipalPolicy",
-  method: "PUT",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "principal-policy"],
-  input: S_PutPrincipalPolicyInput,
-  body: ["serviceAccounts"],
-  output: { body: true, schema: S_PutPrincipalPolicyOutput },
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const PutRoleBinding: OperationSpec = {
-  name: "PutRoleBinding",
-  method: "PUT",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "role-bindings", { label: "principalType" }, { label: "principalId" }, { label: "scopeType" }, { label: "scopeId" }],
-  input: S_PutRoleBindingInput,
-  headers: [["expectedRevision", "Leyline-Expected-Revision"]],
-  body: ["roles"],
-  output: { body: true, schema: S_PutRoleBindingOutput },
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const PutServiceAccountApiKeyExpiration: OperationSpec = {
-  name: "PutServiceAccountApiKeyExpiration",
-  method: "PUT",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "service-accounts", { label: "serviceAccountId" }, "api-keys", { label: "apiKeyId" }, "expiration"],
-  input: S_PutServiceAccountApiKeyExpirationInput,
-  body: ["expiresAt"],
-  output: { body: true, schema: S_PutServiceAccountApiKeyExpirationOutput },
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  retrySafe: true,
-};
-
-export const PutSpendCap: OperationSpec = {
-  name: "PutSpendCap",
-  method: "PUT",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "spend-cap"],
-  input: S_PutSpendCapInput,
-  body: ["monthlyLimitMicroUsd"],
-  output: { body: true, schema: S_PutSpendCapOutput },
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
   retrySafe: true,
 };
 
@@ -2261,37 +1651,6 @@ export const UpdateGraphGroup: OperationSpec = {
   output: { body: true, schema: S_UpdateGraphGroupOutput },
   errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
   idempotencyToken: "clientToken",
-  retrySafe: true,
-};
-
-export const UpdateOrganization: OperationSpec = {
-  name: "UpdateOrganization",
-  method: "PATCH",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }],
-  input: S_UpdateOrganizationInput,
-  headers: [["expectedRevision", "Leyline-Expected-Revision"]],
-  body: ["name", "clientToken"],
-  output: { body: true, schema: S_UpdateOrganizationOutput },
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
-  idempotencyToken: "clientToken",
-  retrySafe: true,
-};
-
-export const UpdateServiceAccount: OperationSpec = {
-  name: "UpdateServiceAccount",
-  method: "PATCH",
-  bearer: true,
-  apiVersion: "2026-12-15",
-  apiVersionHeader: "Leyline-Version",
-  path: ["v1", "organizations", { label: "organizationId" }, "service-accounts", { label: "serviceAccountId" }],
-  input: S_UpdateServiceAccountInput,
-  headers: [["expectedRevision", "Leyline-Expected-Revision"]],
-  body: ["name", "description", "status"],
-  output: { body: true, schema: S_UpdateServiceAccountOutput },
-  errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
   retrySafe: true,
 };
 
