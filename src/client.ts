@@ -15,15 +15,16 @@ import * as spec from "./schemas.js";
  * from resources in other organizations. User profiles and personal settings
  * belong to the signed-in user.
  *
- * **Authentication.** Send a bearer token: a user session token or an API key
- * created with {@link LeylineClient.createServiceAccountApiKey}, as `Authorization: Bearer <token>`.
- * Assign access to the service account with {@link LeylineClient.putRoleBinding}. An API key
- * authenticates as that account. See {@link LeylineClient.listRoles} for its eligible roles and
- * scopes, and the Authorization section of each operation for its requirements.
- * Operations that manage members, invitations, role bindings, service accounts
- * and keys require a user with `owner` or `accessAdmin`.
- * Only users can hold `owner`, `accessAdmin` and `auditAdmin`. Sender-signed
- * webhooks use their own authentication.
+ * **Authentication.** Send a service-account API key created in the Leyline
+ * Console as `Authorization: Bearer <token>`. Assign roles to the service
+ * account in the Leyline Console; an API key authenticates as that account
+ * and inherits its bound roles and scopes. See the Authorization section of
+ * each operation for its required roles. Operations that manage organizations,
+ * members, invitations, role bindings, service accounts, keys, audit
+ * configuration and spend caps require a suitably authorized signed-in user
+ * session rather than an API key, and are managed through the Leyline Console
+ * rather than the public SDKs. Sender-signed webhooks use their own
+ * authentication.
  *
  * **API release.** Send the release you were built against in the
  * `Leyline-Version` header on every request. A request without it, or naming
@@ -471,71 +472,6 @@ export class LeylineClient {
   }
 
   /**
-   * Invite a person to join an organization using their verified email address.
-   *
-   * Only signed-in users can send invitations. The `owner`, `accessAdmin`, and `auditAdmin`
-   * roles cannot be assigned by invitation; an owner can grant them after
-   * acceptance.
-   *
-   * Only one pending invitation per mailbox is allowed in an organization:
-   * letter case, a `+tag` in the local part and, on Gmail, dots in it do not
-   * make another address. An existing member returns `alreadyExists`.
-   * A removed member with remaining role bindings returns
-   * `staleMemberBindings`;
-   * review and remove those bindings before inviting them again.
-   *
-   * Invitation quotas apply per organization, sender, and recipient.
-   * {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException} identifies the limit. Revoked and expired
-   * invitations still count toward daily quotas.
-   *
-   * Reuse the same `clientToken` and inputs after a lost response to retrieve
-   * the original invitation. Retry protection lasts at least eight hours.
-   * Different inputs with that token are refused.
-   *
-   * A permission internal to the service: granted by `owner` or `accessAdmin` at `organization`. A permission internal to the service: granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: CreateInvitationInput.
-   *
-   * Returns: CreateInvitationOutput.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, ServiceQuotaExceededException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * An omitted clientToken idempotency token is generated once per call and reused for retries.
-   */
-  createInvitation(input: m.CreateInvitationInput, options?: RequestOptions): Promise<m.CreateInvitationOutput> {
-    return this.#transport.send(spec.CreateInvitation, input, options);
-  }
-
-  /**
-   * Create an organization for the signed-in user.
-   *
-   * API keys cannot create organizations.
-   * The creator receives `owner` and `allGraphs` `graphAdmin` roles.
-   * Organization names need not be unique.
-   *
-   * Reuse the same `clientToken` and inputs to retrieve the original
-   * organization for at least eight hours after creation. Creating an organization
-   * consumes the user's `user.organizations` quota; invited memberships do
-   * not. A user's personal organization already consumes their initial
-   * organization quota slot, so creating another organization is refused with
-   * `ServiceQuotaExceededException` until the quota is raised. A new organization
-   * gets no free allowance of its own. Deleting an organization frees its slot.
-   *
-   * Requires no permission. Any signed-in, verified user may create an organization (the handler refuses API keys and unverified users); its creator becomes its owner.
-   *
-   * Input: CreateOrganizationInput.
-   *
-   * Returns: CreateOrganizationOutput.
-   *
-   * Modeled errors: ConflictException, ServiceQuotaExceededException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * An omitted clientToken idempotency token is generated once per call and reused for retries.
-   */
-  createOrganization(input: m.CreateOrganizationInput, options?: RequestOptions): Promise<m.CreateOrganizationOutput> {
-    return this.#transport.send(spec.CreateOrganization, input, options);
-  }
-
-  /**
    * Run a read-only Cypher query or graph algorithm as a background job.
    *
    * Returns `202` with a queued job. The job is readable through
@@ -571,51 +507,6 @@ export class LeylineClient {
    */
   createQueryJob(input: m.CreateQueryJobInput, options?: RequestOptions): Promise<m.CreateQueryJobOutput> {
     return this.#transport.send(spec.CreateQueryJob, input, options);
-  }
-
-  /**
-   * Create a named workload identity in this organization.
-   *
-   * The account starts enabled. Names need not be unique. Creation does not
-   * grant any access. The same caller, clientToken and input return the account
-   * already created, as it is now. A different input for a live token is refused
-   * with reason clientTokenMismatch. Tokens are retained for at least eight hours
-   * while the account exists. A token is free once its account is gone.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: CreateServiceAccountInput.
-   *
-   * Returns: CreateServiceAccountOutput.
-   *
-   * Modeled errors: ConflictException, ServiceQuotaExceededException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * An omitted clientToken idempotency token is generated once per call and reused for retries.
-   */
-  createServiceAccount(input: m.CreateServiceAccountInput, options?: RequestOptions): Promise<m.CreateServiceAccountOutput> {
-    return this.#transport.send(spec.CreateServiceAccount, input, options);
-  }
-
-  /**
-   * Create a credential for an enabled service account. The secret is returned
-   * only by the call that creates it. A replay with the same caller, token and
-   * input returns the current metadata without a secret. Reusing a token with
-   * other input is refused with clientTokenMismatch; once the key is deleted
-   * its token is free. Tokens are retained for at least eight hours.
-   * A disabled account is refused with invalidState.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: CreateServiceAccountApiKeyInput.
-   *
-   * Returns: CreateServiceAccountApiKeyOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, ConflictException, ServiceQuotaExceededException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * An omitted clientToken idempotency token is generated once per call and reused for retries.
-   */
-  createServiceAccountApiKey(input: m.CreateServiceAccountApiKeyInput, options?: RequestOptions): Promise<m.CreateServiceAccountApiKeyOutput> {
-    return this.#transport.send(spec.CreateServiceAccountApiKey, input, options);
   }
 
   /**
@@ -790,234 +681,6 @@ export class LeylineClient {
    */
   deleteIndex(input: m.DeleteIndexInput, options?: RequestOptions): Promise<m.DeleteIndexOutput> {
     return this.#transport.send(spec.DeleteIndex, input, options);
-  }
-
-  /**
-   * Revoke a pending invitation. Repeating the request is harmless.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: DeleteInvitationInput.
-   *
-   * Returns: no modeled output.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  deleteInvitation(input: m.DeleteInvitationInput, options?: RequestOptions): Promise<void> {
-    return this.#transport.send(spec.DeleteInvitation, input, options);
-  }
-
-  /**
-   * Remove someone from an organization.
-   *
-   * Any active member may remove themselves, signed in as that user: leaving
-   * is not a management action. An API key cannot leave on its user's behalf.
-   *
-   * Removal is not immediate. A request already authorized can complete, and
-   * cached authorization decisions may continue to grant reads until refreshed.
-   * A management change is decided fresh, so the removed person's next one is
-   * refused.
-   * New graph data writes may still be accepted briefly on a sandbox
-   * that already authorized one.
-   * Existing role bindings become inactive but remain available for explicit
-   * review and cleanup; the person cannot return, by {@link LeylineClient.putMember} or by
-   * accepting an invitation, until those bindings are deleted. Anything they
-   * created stays where it is — it belongs to the organization, not to them.
-   *
-   * Only an owner may remove someone else who holds the owner, accessAdmin or
-   * auditAdmin role, and an owner must give up the owner role before they can
-   * be removed or leave.
-   *
-   * Deleting a membership that is not there succeeds: the outcome you asked for
-   * already holds.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: DeleteMemberInput.
-   *
-   * Returns: no modeled output.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  deleteMember(input: m.DeleteMemberInput, options?: RequestOptions): Promise<void> {
-    return this.#transport.send(spec.DeleteMember, input, options);
-  }
-
-  /**
-   * Delete an empty organization.
-   *
-   * Delete graphs, backups, and backup schedules first, and wait for active
-   * restores to finish. A conflict identifies a resource blocking deletion;
-   * resources are not deleted automatically.
-   *
-   * Memberships, API keys, and settings become unusable. Audit and billing
-   * history remain, and the organization's identifier is never reused.
-   * This operation does not erase all account records.
-   * The user who completed deletion can repeat it successfully.
-   *
-   * Granted by `owner` at `organization`.
-   *
-   * Input: DeleteOrganizationInput.
-   *
-   * Returns: no modeled output.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  deleteOrganization(input: m.DeleteOrganizationInput, options?: RequestOptions): Promise<void> {
-    return this.#transport.send(spec.DeleteOrganization, input, options);
-  }
-
-  /**
-   * Delete the organization's credential admission rules.
-   * Existing service-account keys keep their expiry. Future key creation and
-   * expiry edits proceed without the removed lifetime cap.
-   * Only these credential rules change; unknown future sections are retained.
-   * Recently recovered callers cannot change policy.
-   *
-   * Granted by `owner` at `organization`.
-   *
-   * Input: DeletePrincipalPolicyInput.
-   *
-   * Returns: no modeled output.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  deletePrincipalPolicy(input: m.DeletePrincipalPolicyInput, options?: RequestOptions): Promise<void> {
-    return this.#transport.send(spec.DeletePrincipalPolicy, input, options);
-  }
-
-  /**
-   * Remove one principal's roles in one scope.
-   *
-   * Deleting a binding that is absent succeeds, including a repeat after a lost
-   * response, whatever revision it names. The last owner cannot be removed.
-   *
-   * Removing a binding is not immediate. A request already authorized can
-   * complete, and cached authorization decisions may continue to grant reads
-   * until refreshed. A management change is decided fresh, so the principal's
-   * next one under the removed roles is refused.
-   * New graph data writes may still be accepted briefly on a sandbox
-   * that already authorized one.
-   *
-   * To avoid removing roles another change granted, send the binding's `revision`
-   * from {@link LeylineClient.listRoleBindings} or an earlier change. A binding that exists at
-   * another revision is refused with `ConflictException`, reason
-   * `versionMismatch`.
-   *
-   * For 24 hours after the caller's second factor was cleared by a completed
-   * recovery hold, removing an `owner` binding is refused with `ConflictException` and the reason
-   * `mfaRecentlyRecovered`.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: DeleteRoleBindingInput.
-   *
-   * Returns: no modeled output.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  deleteRoleBinding(input: m.DeleteRoleBindingInput, options?: RequestOptions): Promise<void> {
-    return this.#transport.send(spec.DeleteRoleBinding, input, options);
-  }
-
-  /**
-   * Delete a disabled account with no undeleted keys and no live bindings.
-   * Otherwise the account returns invalidState or serviceAccountNotEmpty.
-   * An existing account with a stale revision returns versionMismatch.
-   * An authorized deletion of a gone account succeeds, including a repeat
-   * after a lost response. Deleted identifiers cannot be reused.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: DeleteServiceAccountInput.
-   *
-   * Returns: no modeled output.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  deleteServiceAccount(input: m.DeleteServiceAccountInput, options?: RequestOptions): Promise<void> {
-    return this.#transport.send(spec.DeleteServiceAccount, input, options);
-  }
-
-  /**
-   * Permanently revoke this account credential. Repeating a deletion succeeds.
-   * A key belonging to another account is not found.
-   *
-   * Revocation is not immediate. The key can keep authenticating for a short
-   * time, a request already authorized can complete, and a sandbox may keep
-   * serving a read from a cached decision until it refreshes it. A mutation is
-   * decided fresh, so the next management change attempted with this key is
-   * refused.
-   * New graph data writes may still be accepted briefly on a sandbox
-   * that already authorized one.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: DeleteServiceAccountApiKeyInput.
-   *
-   * Returns: no modeled output.
-   *
-   * Modeled errors: ResourceNotFoundException, ConflictException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  deleteServiceAccountApiKey(input: m.DeleteServiceAccountApiKeyInput, options?: RequestOptions): Promise<void> {
-    return this.#transport.send(spec.DeleteServiceAccountApiKey, input, options);
-  }
-
-  /**
-   * Remove a future expiry from an active account credential. Repeating this request with no expiry answers 204 unless the organization policy requires expiry.
-   * An expired key cannot be revived. A missing, deleted or wrong parent is
-   * not found; a disabled parent permits expiry changes. The secret is never returned.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: DeleteServiceAccountApiKeyExpirationInput.
-   *
-   * Returns: no modeled output.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  deleteServiceAccountApiKeyExpiration(input: m.DeleteServiceAccountApiKeyExpirationInput, options?: RequestOptions): Promise<void> {
-    return this.#transport.send(spec.DeleteServiceAccountApiKeyExpiration, input, options);
-  }
-
-  /**
-   * Remove this organization's spend cap. Work refused because the cap was
-   * reached is accepted again.
-   *
-   * Removing a cap that does not exist succeeds and changes nothing.
-   *
-   * For 24 hours after the caller's second factor was cleared by a completed
-   * recovery hold, removing the cap is refused with `ConflictException` and the reason
-   * `mfaRecentlyRecovered`.
-   *
-   * Granted by `owner` at `organization`.
-   *
-   * Input: DeleteSpendCapInput.
-   *
-   * Returns: no modeled output.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  deleteSpendCap(input: m.DeleteSpendCapInput, options?: RequestOptions): Promise<void> {
-    return this.#transport.send(spec.DeleteSpendCap, input, options);
   }
 
   /**
@@ -1517,8 +1180,8 @@ export class LeylineClient {
    * prefix `people/`, write `people`. Import sources ignore those slashes too,
    * so `people/` and `people` name the same objects.
    *
-   * For SSE-KMS objects, also grant the role `kms:Decrypt` and
-   * `kms:GenerateDataKey` on the encryption key ARN. Restrict the grant with
+   * For SSE-KMS objects, also grant the role `kms:Decrypt` on the encryption
+   * key ARN. Restrict the grant with a `StringEquals` condition on
    * `kms:ViaService` set to the S3 service in the bucket's region, such as
    * `s3.us-east-1.amazonaws.com`, and allow the role to use the key in its key
    * policy.
@@ -1552,41 +1215,6 @@ export class LeylineClient {
    */
   getIndex(input: m.GetIndexInput, options?: RequestOptions): Promise<m.GetIndexOutput> {
     return this.#transport.send(spec.GetIndex, input, options);
-  }
-
-  /**
-   * Retrieve a user's membership, profile, and status in an organization.
-   * Removed and suspended memberships remain readable for access review.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: GetMemberInput.
-   *
-   * Returns: GetMemberOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  getMember(input: m.GetMemberInput, options?: RequestOptions): Promise<m.GetMemberOutput> {
-    return this.#transport.send(spec.GetMember, input, options);
-  }
-
-  /**
-   * Retrieve one organization.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: GetOrganizationInput.
-   *
-   * Returns: GetOrganizationOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  getOrganization(input: m.GetOrganizationInput, options?: RequestOptions): Promise<m.GetOrganizationOutput> {
-    return this.#transport.send(spec.GetOrganization, input, options);
   }
 
   /**
@@ -1624,25 +1252,6 @@ export class LeylineClient {
   }
 
   /**
-   * Get the organization's credential admission rules.
-   * The cap measures each service-account key's lifetime from creation.
-   * Existing keys keep their expiry until it is next edited.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: GetPrincipalPolicyInput.
-   *
-   * Returns: GetPrincipalPolicyOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  getPrincipalPolicy(input: m.GetPrincipalPolicyInput, options?: RequestOptions): Promise<m.GetPrincipalPolicyOutput> {
-    return this.#transport.send(spec.GetPrincipalPolicy, input, options);
-  }
-
-  /**
    * Retrieve a query job's status, result metadata, and failure reason.
    * Poll this operation until the job succeeds, fails or is cancelled. A job is readable as
    * soon as {@link LeylineClient.createQueryJob} returns it.
@@ -1659,40 +1268,6 @@ export class LeylineClient {
    */
   getQueryJob(input: m.GetQueryJobInput, options?: RequestOptions): Promise<m.GetQueryJobOutput> {
     return this.#transport.send(spec.GetQueryJob, input, options);
-  }
-
-  /**
-   * Retrieve a service account in this organization.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: GetServiceAccountInput.
-   *
-   * Returns: GetServiceAccountOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  getServiceAccount(input: m.GetServiceAccountInput, options?: RequestOptions): Promise<m.GetServiceAccountOutput> {
-    return this.#transport.send(spec.GetServiceAccount, input, options);
-  }
-
-  /**
-   * Read this account credential without its secret. A key in another account is not found.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: GetServiceAccountApiKeyInput.
-   *
-   * Returns: GetServiceAccountApiKeyOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  getServiceAccountApiKey(input: m.GetServiceAccountApiKeyInput, options?: RequestOptions): Promise<m.GetServiceAccountApiKeyOutput> {
-    return this.#transport.send(spec.GetServiceAccountApiKey, input, options);
   }
 
   /**
@@ -2115,96 +1690,6 @@ export class LeylineClient {
   }
 
   /**
-   * List invitations for an organization in a stable service-defined order.
-   *
-   * The default page size is 100 results.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: ListInvitationsInput.
-   *
-   * Returns: ListInvitationsOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   *
-   * Returns one page. Pagination helpers follow nextToken until it is absent or empty, and reject repeated tokens.
-   */
-  listInvitations(input: m.ListInvitationsInput, options?: RequestOptions): Promise<m.ListInvitationsOutput> {
-    return this.#transport.send(spec.ListInvitations, input, options);
-  }
-
-  /** Every page of ListInvitations, following `nextToken` until absent or empty; rejects repeated tokens. Input is snapshotted. */
-  paginateListInvitations(input: m.ListInvitationsInput, options?: RequestOptions): AsyncGenerator<m.ListInvitationsOutput, void, undefined> {
-    return paginate(page => this.listInvitations(page, options), input, "nextToken", ["nextToken"]);
-  }
-
-  /**
-   * List an organization's members, including active, suspended, and removed
-   * members.
-   *
-   * With `search`, match display names and email addresses and return matches
-   * in relevance order. Keep the same search value on subsequent pages.
-   * Continue until `nextToken` is absent.
-   *
-   * The default page size is 100 results.
-   * Without search, the result order is unspecified.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: ListMembersInput.
-   *
-   * Returns: ListMembersOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   *
-   * Returns one page. Pagination helpers follow nextToken until it is absent or empty, and reject repeated tokens.
-   */
-  listMembers(input: m.ListMembersInput, options?: RequestOptions): Promise<m.ListMembersOutput> {
-    return this.#transport.send(spec.ListMembers, input, options);
-  }
-
-  /** Every page of ListMembers, following `nextToken` until absent or empty; rejects repeated tokens. Input is snapshotted. */
-  paginateListMembers(input: m.ListMembersInput, options?: RequestOptions): AsyncGenerator<m.ListMembersOutput, void, undefined> {
-    return paginate(page => this.listMembers(page, options), input, "nextToken", ["nextToken"]);
-  }
-
-  /**
-   * List the organizations you belong to.
-   *
-   * A person sees every organization they are a member of.
-   * API keys are organization-scoped
-   * credentials and use the organization id supplied when they were created;
-   * they cannot call this user-discovery operation.
-   *
-   * The default page size is 100 results.
-   * The result order is unspecified.
-   *
-   * Requires no permission. Lists the signed-in user's memberships. API keys cannot call this operation.
-   *
-   * Input: ListOrganizationsInput.
-   *
-   * Returns: ListOrganizationsOutput.
-   *
-   * Modeled errors: AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   *
-   * Returns one page. Pagination helpers follow nextToken until it is absent or empty, and reject repeated tokens.
-   */
-  listOrganizations(input: m.ListOrganizationsInput = {}, options?: RequestOptions): Promise<m.ListOrganizationsOutput> {
-    return this.#transport.send(spec.ListOrganizations, input, options);
-  }
-
-  /** Every page of ListOrganizations, following `nextToken` until absent or empty; rejects repeated tokens. Input is snapshotted. */
-  paginateListOrganizations(input: m.ListOrganizationsInput = {}, options?: RequestOptions): AsyncGenerator<m.ListOrganizationsOutput, void, undefined> {
-    return paginate(page => this.listOrganizations(page, options), input, "nextToken", ["nextToken"]);
-  }
-
-  /**
    * Read a completed query job's result rows.
    *
    * Rows use the snapshot selected for the job and expire 24 hours after
@@ -2267,39 +1752,6 @@ export class LeylineClient {
   /** Every page of ListQueryJobs, following `nextToken` until absent or empty; rejects repeated tokens. Input is snapshotted. */
   paginateListQueryJobs(input: m.ListQueryJobsInput, options?: RequestOptions): AsyncGenerator<m.ListQueryJobsOutput, void, undefined> {
     return paginate(page => this.listQueryJobs(page, options), input, "nextToken", ["nextToken"]);
-  }
-
-  /**
-   * List the quotas that apply to an organization, with the value in effect for
-   * each.
-   *
-   * The response holds the organization's request rates, the request rate and
-   * resource quotas of each of its graphs and service accounts, its
-   * concurrency limits, and the counts and bytes it may hold. A quota scoped to
-   * one graph or service account applies to each of them separately. Limits
-   * shared by every organization, limits on a signed-in user, spending limits
-   * (see {@link LeylineClient.getSpendCap} and {@link LeylineClient.getBalance}) and temporary capacity limits are not
-   * listed.
-   *
-   * Request rates and concurrency limits apply in each region separately, except
-   * the limits of {@link LeylineClient.getOrganizationMetrics} and {@link LeylineClient.listBusiestGraphs} themselves,
-   * which are counted once for all regions. A change to a quota can appear here before it is enforced.
-   *
-   * Quotas are ordered by quota code. Request an increase to an adjustable
-   * quota through support.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: ListQuotasInput.
-   *
-   * Returns: ListQuotasOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  listQuotas(input: m.ListQuotasInput, options?: RequestOptions): Promise<m.ListQuotasOutput> {
-    return this.#transport.send(spec.ListQuotas, input, options);
   }
 
   /**
@@ -2371,126 +1823,6 @@ export class LeylineClient {
   /** Every page of ListRegions, following `nextToken` until absent or empty; rejects repeated tokens. Input is snapshotted. */
   paginateListRegions(input: m.ListRegionsInput = {}, options?: RequestOptions): AsyncGenerator<m.ListRegionsOutput, void, undefined> {
     return paginate(page => this.listRegions(page, options), input, "nextToken", ["nextToken"]);
-  }
-
-  /**
-   * List role bindings across an organization.
-   *
-   * Filter by a principal type and identifier, by a scope type and identifier,
-   * or by neither pair. Half a pair or both pairs returns a validation error.
-   * Scope-filtered and organization-wide results can lag recent changes.
-   *
-   * The default page size is 100 results.
-   * The result order is unspecified.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: ListRoleBindingsInput.
-   *
-   * Returns: ListRoleBindingsOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   *
-   * Returns one page. Pagination helpers follow nextToken until it is absent or empty, and reject repeated tokens.
-   */
-  listRoleBindings(input: m.ListRoleBindingsInput, options?: RequestOptions): Promise<m.ListRoleBindingsOutput> {
-    return this.#transport.send(spec.ListRoleBindings, input, options);
-  }
-
-  /** Every page of ListRoleBindings, following `nextToken` until absent or empty; rejects repeated tokens. Input is snapshotted. */
-  paginateListRoleBindings(input: m.ListRoleBindingsInput, options?: RequestOptions): AsyncGenerator<m.ListRoleBindingsOutput, void, undefined> {
-    return paginate(page => this.listRoleBindings(page, options), input, "nextToken", ["nextToken"]);
-  }
-
-  /**
-   * List the roles a binding may carry, with what each one permits.
-   *
-   * Active organization members and service accounts can read the catalogue.
-   * Clients can use it to build a role picker that includes newly added roles.
-   * Each entry describes where the role can be bound and who can hold or
-   * assign it. Read assigned roles with {@link LeylineClient.listRoleBindings}.
-   *
-   * Roles are returned in the order the product presents them: administration
-   * first, then graph roles by decreasing authority, then the read-mostly
-   * organization roles.
-   *
-   * The default page size is 100 results.
-   *
-   * Requires no permission. Requires active standing in the organization as a member or service account. The role catalogue is the same for every organization.
-   *
-   * Input: ListRolesInput.
-   *
-   * Returns: ListRolesOutput.
-   *
-   * Modeled errors: AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   *
-   * Returns one page. Pagination helpers follow nextToken until it is absent or empty, and reject repeated tokens.
-   */
-  listRoles(input: m.ListRolesInput, options?: RequestOptions): Promise<m.ListRolesOutput> {
-    return this.#transport.send(spec.ListRoles, input, options);
-  }
-
-  /** Every page of ListRoles, following `nextToken` until absent or empty; rejects repeated tokens. Input is snapshotted. */
-  paginateListRoles(input: m.ListRolesInput, options?: RequestOptions): AsyncGenerator<m.ListRolesOutput, void, undefined> {
-    return paginate(page => this.listRoles(page, options), input, "nextToken", ["nextToken"]);
-  }
-
-  /**
-   * List undeleted credentials belonging to this account, without secrets.
-   * Without search, keys are ordered by identifier descending; with search,
-   * they are ordered by relevance. The default page size is 100.
-   * Keep filters unchanged while following nextToken.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: ListServiceAccountApiKeysInput.
-   *
-   * Returns: ListServiceAccountApiKeysOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   *
-   * Returns one page. Pagination helpers follow nextToken until it is absent or empty, and reject repeated tokens.
-   */
-  listServiceAccountApiKeys(input: m.ListServiceAccountApiKeysInput, options?: RequestOptions): Promise<m.ListServiceAccountApiKeysOutput> {
-    return this.#transport.send(spec.ListServiceAccountApiKeys, input, options);
-  }
-
-  /** Every page of ListServiceAccountApiKeys, following `nextToken` until absent or empty; rejects repeated tokens. Input is snapshotted. */
-  paginateListServiceAccountApiKeys(input: m.ListServiceAccountApiKeysInput, options?: RequestOptions): AsyncGenerator<m.ListServiceAccountApiKeysOutput, void, undefined> {
-    return paginate(page => this.listServiceAccountApiKeys(page, options), input, "nextToken", ["nextToken"]);
-  }
-
-  /**
-   * List this organization's service accounts in identifier order.
-   * Continue until nextToken is absent. Keep the same organization on each page.
-   *
-   * The default page size is 100 results.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: ListServiceAccountsInput.
-   *
-   * Returns: ListServiceAccountsOutput.
-   *
-   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   *
-   * Returns one page. Pagination helpers follow nextToken until it is absent or empty, and reject repeated tokens.
-   */
-  listServiceAccounts(input: m.ListServiceAccountsInput, options?: RequestOptions): Promise<m.ListServiceAccountsOutput> {
-    return this.#transport.send(spec.ListServiceAccounts, input, options);
-  }
-
-  /** Every page of ListServiceAccounts, following `nextToken` until absent or empty; rejects repeated tokens. Input is snapshotted. */
-  paginateListServiceAccounts(input: m.ListServiceAccountsInput, options?: RequestOptions): AsyncGenerator<m.ListServiceAccountsOutput, void, undefined> {
-    return paginate(page => this.listServiceAccounts(page, options), input, "nextToken", ["nextToken"]);
   }
 
   /**
@@ -2572,25 +1904,6 @@ export class LeylineClient {
   }
 
   /**
-   * Set optional audit recording for this organization. Management operations and
-   * authorization denials are always recorded. Previously recorded events remain readable.
-   * Sending the same request twice leaves the same result.
-   *
-   * Granted by `owner` or `auditAdmin` at `organization`.
-   *
-   * Input: PutAuditConfigurationInput.
-   *
-   * Returns: PutAuditConfigurationOutput.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  putAuditConfiguration(input: m.PutAuditConfigurationInput, options?: RequestOptions): Promise<m.PutAuditConfigurationOutput> {
-    return this.#transport.send(spec.PutAuditConfiguration, input, options);
-  }
-
-  /**
    * Set or remove a graph's group membership.
    *
    * Omit `groupId` to remove membership. Send the graph's current
@@ -2636,168 +1949,6 @@ export class LeylineClient {
    */
   putGraphHistoryPolicy(input: m.PutGraphHistoryPolicyInput, options?: RequestOptions): Promise<m.PutGraphHistoryPolicyOutput> {
     return this.#transport.send(spec.PutGraphHistoryPolicy, input, options);
-  }
-
-  /**
-   * Change someone's membership of an organization: suspend it, restore it, or
-   * mark it removed.
-   *
-   * Only an existing membership can be changed. People join an organization by
-   * accepting an invitation ({@link LeylineClient.createInvitation}), which proves they hold the
-   * address it was sent to. A user id with no membership here answers
-   * `ResourceNotFoundException` whether or not that user exists.
-   *
-   * Only an owner may change the membership of someone who holds the owner,
-   * accessAdmin or auditAdmin role, and an owner must give up the owner role
-   * before being suspended or removed. A removed member keeps their role
-   * bindings, inactive, for review: they cannot be restored or suspended until
-   * those bindings are deleted; the refusal is a `ConflictException` with the
-   * reason `staleMemberBindings`.
-   *
-   * Suspending or removing a member is not immediate. A request already
-   * authorized can complete, and cached authorization decisions may continue to
-   * grant reads until refreshed. A management change is decided fresh, so the
-   * member's next one is refused.
-   * New graph data writes may still be accepted briefly on a sandbox
-   * that already authorized one.
-   *
-   * Sending the same request twice leaves the same result, so it is safe to
-   * retry. Membership decides whether someone can see the organization at all;
-   * assign their roles separately with {@link LeylineClient.putRoleBinding}.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: PutMemberInput.
-   *
-   * Returns: PutMemberOutput.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  putMember(input: m.PutMemberInput, options?: RequestOptions): Promise<m.PutMemberOutput> {
-    return this.#transport.send(spec.PutMember, input, options);
-  }
-
-  /**
-   * Put the organization's credential admission rules.
-   * The cap measures each service-account key's lifetime from creation.
-   * Setting or tightening the cap leaves existing expiries in place. An edited
-   * expiry must satisfy the current cap, even for keys issued before the policy.
-   * Only these credential rules change; unknown future sections are retained.
-   * Recently recovered callers cannot change policy.
-   *
-   * Granted by `owner` at `organization`.
-   *
-   * Input: PutPrincipalPolicyInput.
-   *
-   * Returns: PutPrincipalPolicyOutput.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  putPrincipalPolicy(input: m.PutPrincipalPolicyInput, options?: RequestOptions): Promise<m.PutPrincipalPolicyOutput> {
-    return this.#transport.send(spec.PutPrincipalPolicy, input, options);
-  }
-
-  /**
-   * Replace one principal's roles in one scope.
-   *
-   * Send the complete role set. Without an expected revision the change is
-   * unconditional, and repeating the same request leaves the same result.
-   *
-   * To avoid overwriting another change, send the binding's `revision` from
-   * {@link LeylineClient.listRoleBindings} or an earlier change, or `0` to require that the principal
-   * has no binding in this scope. A revision that is not current is refused with
-   * `ConflictException`, reason `versionMismatch`, even when the roles already
-   * match. After a lost response, read the binding again before retrying.
-   *
-   * An owner is required to add or remove `owner`, `accessAdmin` or `auditAdmin`;
-   * an access admin may manage every other role.
-   *
-   * Removing a role takes effect, but not immediately. A request already
-   * authorized can complete, and cached authorization decisions may continue to
-   * grant reads until refreshed. A management change is decided fresh, so the
-   * principal's next one under a removed role is refused.
-   * New graph data writes may still be accepted briefly on a sandbox
-   * that already authorized one.
-   *
-   * New bindings may name only users or service accounts. A retired `apiKey`
-   * principal is refused with `ValidationException`, reason `fieldValidationFailed`,
-   * and field `principalType`. Existing retired bindings may still be deleted.
-   *
-   * For 24 hours after the caller's second factor was cleared by a completed
-   * recovery hold, adding or removing `owner` is refused with `ConflictException` and the reason
-   * `mfaRecentlyRecovered`.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: PutRoleBindingInput.
-   *
-   * Returns: PutRoleBindingOutput.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  putRoleBinding(input: m.PutRoleBindingInput, options?: RequestOptions): Promise<m.PutRoleBindingOutput> {
-    return this.#transport.send(spec.PutRoleBinding, input, options);
-  }
-
-  /**
-   * Set or replace an active account credential’s expiry. The expiry must be at least one minute in the future and satisfy the current organization key policy.
-   * An expired key cannot be revived. A missing, deleted or wrong parent is
-   * not found; a disabled parent permits expiry changes. The secret is never returned.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: PutServiceAccountApiKeyExpirationInput.
-   *
-   * Returns: PutServiceAccountApiKeyExpirationOutput.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  putServiceAccountApiKeyExpiration(input: m.PutServiceAccountApiKeyExpirationInput, options?: RequestOptions): Promise<m.PutServiceAccountApiKeyExpirationOutput> {
-    return this.#transport.send(spec.PutServiceAccountApiKeyExpiration, input, options);
-  }
-
-  /**
-   * Set the most this organization may spend in one calendar month (UTC).
-   *
-   * Once the month's priced usage reaches the cap, requests that would add to
-   * the bill — queries, writes, query jobs, imports, backups and restores —
-   * fail with `ServiceQuotaExceededException` (`organization.monthlySpendCap`) until the month ends or the cap is
-   * raised. Storage already held keeps accruing: a cap stops new work, it never
-   * deletes data. Reading usage, deleting graphs and backups, and managing the
-   * organization keep working.
-   *
-   * The cap is organization-wide and approximate: it is judged against all of
-   * the organization's usage after that usage is recorded, so spending can pass
-   * it. When the month's usage figure is not yet complete, the cap is saved and
-   * judged later; until then a refusal already in force stays in force. Raising
-   * the cap lets refused work through once it is judged. Replaces any existing
-   * cap. Sending the same cap again does not lift a refusal while the month's
-   * usage still reaches it.
-   *
-   * For 24 hours after the caller's second factor was cleared by a completed
-   * recovery hold, changing the cap is refused with `ConflictException` and the reason
-   * `mfaRecentlyRecovered`.
-   *
-   * Granted by `owner` at `organization`.
-   *
-   * Input: PutSpendCapInput.
-   *
-   * Returns: PutSpendCapOutput.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  putSpendCap(input: m.PutSpendCapInput, options?: RequestOptions): Promise<m.PutSpendCapOutput> {
-    return this.#transport.send(spec.PutSpendCap, input, options);
   }
 
   /**
@@ -3121,51 +2272,5 @@ export class LeylineClient {
    */
   updateGraphGroup(input: m.UpdateGraphGroupInput, options?: RequestOptions): Promise<m.UpdateGraphGroupOutput> {
     return this.#transport.send(spec.UpdateGraphGroup, input, options);
-  }
-
-  /**
-   * Rename an organization. Send the
-   * revision from GetOrganization. A stale revision fails without changing
-   * anything; refetch and reconcile before issuing a new request/token. The
-   * home region is chosen at creation and cannot be changed here.
-   *
-   * Granted by `owner` at `organization`.
-   *
-   * Input: UpdateOrganizationInput.
-   *
-   * Returns: UpdateOrganizationOutput.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * An omitted clientToken idempotency token is generated once per call and reused for retries.
-   */
-  updateOrganization(input: m.UpdateOrganizationInput, options?: RequestOptions): Promise<m.UpdateOrganizationOutput> {
-    return this.#transport.send(spec.UpdateOrganization, input, options);
-  }
-
-  /**
-   * Change a service account's name, description or enabled status.
-   * Omitted fields keep their values; null clears the description. An update
-   * that changes nothing is refused. A stale revision returns versionMismatch;
-   * read the account again and reconcile before another update.
-   *
-   * Disabling an account is not immediate. A request already authorized can
-   * complete, and cached authorization decisions may continue to grant reads
-   * until refreshed. A management change is decided fresh, so the account's next
-   * one is refused. New graph data writes may still be accepted briefly on a
-   * sandbox that already authorized one.
-   *
-   * Granted by `owner` or `accessAdmin` at `organization`.
-   *
-   * Input: UpdateServiceAccountInput.
-   *
-   * Returns: UpdateServiceAccountOutput.
-   *
-   * Modeled errors: ConflictException, ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
-   *
-   * This operation is safe to retry under the configured retry policy.
-   */
-  updateServiceAccount(input: m.UpdateServiceAccountInput, options?: RequestOptions): Promise<m.UpdateServiceAccountOutput> {
-    return this.#transport.send(spec.UpdateServiceAccount, input, options);
   }
 }
