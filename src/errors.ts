@@ -191,22 +191,13 @@ export class ResourceNotFoundException extends LeylineException {
 /**
  * A resource or spending quota has been reached.
  *
- * Use `quotaCode` to choose recovery. Remove an unneeded resource, change
- * the applicable limit, or request a quota increase. Daily quotas clear at
- * the next UTC day; waiting briefly does not resolve them.
+ * Use `quotaCode` to choose recovery. Daily quotas clear at the next UTC day.
+ * For `organization.monthlySpendCap`, raise or remove the cap, or wait for
+ * the next UTC month (`month` and `monthlyLimitMicroUsd` identify it). For
+ * `organization.balance`, add credit or wait for active reservations to
+ * release (see Balance).
  *
- * For `organization.monthlySpendCap`, raise or remove the cap, or wait
- * for the next UTC month. `month` and `monthlyLimitMicroUsd` identify
- * the affected month and cap.
- *
- * For `organization.balance`, add credit or reduce the cost reserved by
- * active work. Rates play no part in the decision. A personal organization
- * created at signup is admitted while no usage has been priced against it in
- * the current month.
- * Long-running work can be refused when its estimated maximum cost exceeds
- * the amount available after existing reservations.
- *
- * A spending refusal does not delete stored data. Metadata reads and
+ * Stored data is never deleted on a spending refusal; metadata reads and
  * permitted cleanup remain available. A spend cap is organization-wide and
  * approximate: it is judged after usage is recorded, so spending can pass it.
  */

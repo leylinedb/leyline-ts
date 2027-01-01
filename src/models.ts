@@ -107,11 +107,8 @@ export interface AuditActor {
 export type AuditActorId = string;
 
 /**
- * What kind of caller made an audited call, as recorded.
- *
- * A permissive string rather than the fixed {@link AuditActorType} set, because
- * audit events are a historical record: a value recorded years ago must
- * still read back, whatever the current vocabulary is.
+ * The recorded caller kind. Preserves historical values that may not appear
+ * in {@link AuditActorType}.
  */
 export type AuditActorKind = string;
 
@@ -230,7 +227,7 @@ export interface AuditEventData {
    */
   action: AuditAction;
   /**
-   * Absent for events recorded before operation classification was introduced.
+   * The operation's recording category. Absent if not recorded.
    */
   category?: AuditEventCategory;
   /**
@@ -276,12 +273,12 @@ export interface AuditEventData {
   target?: AuditResource;
   /**
    * The credential presented with the request. Absent for calls without
-   * an API key and for events recorded before credential snapshots.
+   * a presented credential or if not recorded.
    */
   credentialType?: AuditCredentialKind;
   /**
-   * The credential's identifier at the time of the event. This identifies
-   * the API key; the secret is never recorded.
+   * The credential's identifier at the time of the event (the API key id
+   * or the OAuth grant id); secrets are never recorded.
    */
   credentialId?: AuditActorId;
 }
@@ -326,11 +323,7 @@ export type AuditOutcome = (typeof AuditOutcome)[keyof typeof AuditOutcome];
 export type AuditOutcomeList = AuditOutcome[];
 
 /**
- * The action checked for an audited call, as recorded.
- *
- * A permissive string rather than a fixed permission enum, for
- * the reason {@link AuditResourceType} gives: an event recorded years ago must
- * still read back, whatever the current vocabulary is.
+ * The recorded action checked for this call. Preserves historical values.
  */
 export type AuditPermission = string;
 
@@ -368,11 +361,8 @@ export interface AuditResource {
 export type AuditResourceId = string;
 
 /**
- * What kind of thing an audited call was about.
- *
- * A permissive string rather than the fixed {@link ResourceType} set, because audit
- * events are a historical record: a value recorded years ago must still read
- * back, whatever the current vocabulary is.
+ * The recorded resource kind. Preserves historical values that may not appear
+ * in {@link ResourceType}.
  */
 export type AuditResourceType = string;
 
@@ -707,7 +697,7 @@ export interface BatchGetGraphInput {
 
 export interface BatchGetGraphOutput {
   /**
-   * Graphs returned on this page or by this batch.
+   * Graphs returned by this batch.
    */
   graphs: GraphSummaryList;
   /**
@@ -943,7 +933,7 @@ export const ConflictExceptionReason = {
    */
   MATERIALIZATION_PENDING: "materializationPending",
   /**
-   * The graph needs compaction before it can publish more changes.
+   * Background maintenance is pending before more writes can commit.
    * This request changed nothing. Follow `Retry-After` and repeat the
    * request with identical inputs and the original `clientToken`.
    */
@@ -1236,8 +1226,7 @@ export interface CreateExportInput {
    */
   destination: ExportDestination;
   /**
-   * Stable token for this logical reservation attempt. Generated
-   * clients populate it when omitted.
+   * Token for this logical reservation. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
 }
@@ -1255,8 +1244,7 @@ export interface CreateGraphBackupInput {
    */
   organizationId: OrganizationId;
   /**
-   * Stable token for this logical request. Generated clients populate
-   * it when omitted; reuse it to retry after a lost response.
+   * Token for this logical request. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
   /**
@@ -1279,12 +1267,11 @@ export interface CreateGraphBackupOutput {
    */
   backup: GraphBackupData;
   /**
-   * The created resource's URL path, also returned in the Location header.
+   * Path to the created resource.
    */
   location: ResourceLocation;
   /**
-   * Suggested polling delay, in whole seconds. The Retry-After header
-   * carries this value only while the backup is being created.
+   * Suggested polling delay while the backup is being created.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
@@ -1295,8 +1282,7 @@ export interface CreateGraphBackupScheduleInput {
    */
   organizationId: OrganizationId;
   /**
-   * Stable token for this logical request. Generated clients populate
-   * it when omitted; reuse it to retry after a lost response.
+   * Token for this logical request. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
   /**
@@ -1331,7 +1317,7 @@ export interface CreateGraphBackupScheduleOutput {
    */
   schedule: GraphBackupScheduleData;
   /**
-   * The created resource's URL path, also returned in the Location header.
+   * Path to the created resource.
    */
   location: ResourceLocation;
 }
@@ -1350,8 +1336,7 @@ export interface CreateGraphGroupInput {
    */
   description?: GraphDescription;
   /**
-   * A token for this logical request. Generated clients supply one when omitted.
-   * Reuse the same token and inputs when retrying a lost response.
+   * Token for this logical request. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
 }
@@ -1381,9 +1366,7 @@ export interface CreateGraphInput {
    */
   groupId?: GraphGroupId;
   /**
-   * Generated clients supply this. Reuse the token and identical input
-   * to replay a lost response; a different creation attempt on an
-   * existing name is a conflict.
+   * Token for this creation request. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
   /**
@@ -1400,19 +1383,14 @@ export interface CreateGraphInput {
    */
   sample?: SampleDataset;
   /**
-   * Request retained history for the new graph. An enabled policy starts
-   * at revision 1. Omitting this field, or selecting `disabled`, leaves the
-   * graph policy disabled; a group policy can still require retention.
-   *
-   * Retry a failed creation with the same `clientToken` and inputs, within
-   * the retry window this operation describes, to complete the original
-   * request. A later retry may be refused because the failed creation still
-   * holds the name. Retries preserve any later policy changes.
-   * Policy application normally completes before creation responds,
-   * retaining history from the graph's first commit. If application is
-   * pending or fails, graph creation still completes. Use
-   * {@link __client.LeylineClient.getGraphHistoryPolicy | LeylineClient.getGraphHistoryPolicy} to check its status and applied retention;
-   * replaying creation does not restart a failed policy request.
+   * Optional initial history retention policy (defaults to `disabled`;
+   * a group policy can still require retention). Graph creation succeeds
+   * even if policy application is pending or fails — check
+   * {@link __client.LeylineClient.getGraphHistoryPolicy | LeylineClient.getGraphHistoryPolicy}. Retry a failed creation with the same
+   * `clientToken` and inputs within the retry window this operation
+   * describes; a later retry may be refused if the failed creation still
+   * holds the name. Replaying does not restart a failed policy request
+   * or overwrite later policy changes.
    */
   historyPolicy?: HistoryPolicy;
 }
@@ -1430,8 +1408,7 @@ export interface CreateGraphRestoreJobInput {
    */
   organizationId: OrganizationId;
   /**
-   * Stable token for this logical request. Generated clients populate
-   * it when omitted; reuse it to retry after a lost response.
+   * Token for this logical request. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
   /**
@@ -1463,12 +1440,11 @@ export interface CreateGraphRestoreJobOutput {
    */
   job: GraphRestoreJobData;
   /**
-   * The created resource's URL path, also returned in the Location header.
+   * Path to the created resource.
    */
   location: ResourceLocation;
   /**
-   * Suggested polling delay, in whole seconds. The Retry-After header
-   * carries this value only while the restore job is in progress.
+   * Suggested polling delay while the restore job is in progress.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
@@ -1503,8 +1479,7 @@ export interface CreateImportInput {
    */
   source: ImportSource;
   /**
-   * Stable token for this logical reservation attempt. Generated
-   * clients populate it when omitted.
+   * Token for this logical reservation. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
 }
@@ -1531,22 +1506,17 @@ export interface CreateIndexInput {
   indexId: IndexId;
   /**
    * The lookup structure. Defaults to `sorted`. `fullText` supports exact
-   * token and bounded fuzzy search through CALL fulltext.search({...}).
+   * words, last-word prefixes and bounded fuzzy search through CALL fulltext.search({...}).
    * Text indexes omit label and order; a sorted index can coexist on
    * the same property under a different name.
    */
   indexType?: IndexType;
   /**
-   * The property to index. For a composite index, the first property of
-   * `order`.
-   *
-   * A graph holds one `fullText` index per property. It holds one
-   * single-property `sorted` index per property across all labels, one
-   * per property for each label, and one composite index per label and
-   * `order`, directions included. Indexes that differ in type, label
-   * or order can share a property, each under its own name. Declaring
-   * under a second name what one of these already covers returns
-   * {@link __errors.ConflictException | ConflictException}.
+   * The property to index (first property of `order` for composite
+   * indexes). Limits per graph: one `fullText` per property, one
+   * single-property `sorted` per property (global or per label), and one
+   * composite per label and `order` (including directions). Duplicates
+   * under a second name return {@link __errors.ConflictException | ConflictException}.
    */
   property: PropertyName;
   /**
@@ -1590,12 +1560,10 @@ export interface CreateQueryJobInput {
    */
   readView?: GraphReadView;
   /**
-   * Required for this logical submission, including every write job:
-   * the service refuses its absence before execution or admission with
-   * clientTokenRequired. Optional in the input model so generated
-   * clients populate it once per call and keep it across retries.
-   * Reuse it with identical inputs when replaying a lost response;
-   * different inputs are refused with clientTokenMismatch.
+   * Required for this submission, including every write job
+   * (`clientTokenRequired` if missing). Reuse with identical inputs to
+   * replay a lost response; different inputs return
+   * `clientTokenMismatch`. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
   /**
@@ -1614,11 +1582,11 @@ export interface CreateQueryJobOutput {
    */
   job: QueryJobData;
   /**
-   * The resource to poll, also returned in the Location header.
+   * Path to poll for status.
    */
   location: ResourceLocation;
   /**
-   * Suggested polling delay, in whole seconds. Absent once the work is terminal.
+   * Suggested polling delay while in progress.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
@@ -1701,9 +1669,7 @@ export interface DeleteGraphBackupInput {
    */
   backupId: GraphBackupId;
   /**
-   * The current revision returned by a resource read. It is compared only
-   * while the resource has not been deleted. A stale value then returns
-   * ConflictException; read again and reconcile before a new request.
+   * Revision from the last read; checked only while not deleted (stale returns `versionMismatch`).
    */
   expectedRevision: Revision;
 }
@@ -1718,9 +1684,7 @@ export interface DeleteGraphBackupScheduleInput {
    */
   scheduleId: GraphBackupScheduleId;
   /**
-   * The current revision returned by a resource read. It is compared only
-   * while the resource has not been deleted. A stale value then returns
-   * ConflictException; read again and reconcile before a new request.
+   * Revision from the last read; checked only while not deleted (stale returns `versionMismatch`).
    */
   expectedRevision: Revision;
 }
@@ -1735,9 +1699,7 @@ export interface DeleteGraphGroupInput {
    */
   groupId: GraphGroupId;
   /**
-   * The current revision returned by a resource read. It is compared only
-   * while the resource has not been deleted. A stale value then returns
-   * ConflictException; read again and reconcile before a new request.
+   * Revision from the last read; checked only while not deleted (stale returns `versionMismatch`).
    */
   expectedRevision: Revision;
 }
@@ -1823,9 +1785,7 @@ export interface EstimateQueryInput {
   query: QueryStatement;
   /**
    * Values for `$name` placeholders in an interactive statement.
-   * Query jobs do not accept parameters today, so a `CALL` estimate
-   * refuses a non-empty parameter map rather than estimating something
-   * the execution API cannot submit.
+   * Must be omitted or empty for graph-algorithm `CALL` statements.
    */
   parameters?: QueryParameters;
   /**
@@ -1833,6 +1793,16 @@ export interface EstimateQueryInput {
    * reserve that state.
    */
   readView?: GraphReadView;
+  /**
+   * Use `keyset` to estimate one page of a `CALL fulltext.search`
+   * query. Omit this option for other statements.
+   */
+  paginationMode?: QueryPaginationMode;
+  /**
+   * Rows to project for one ranked page. Requires `keyset` and
+   * defaults to the same page size as execution.
+   */
+  pageSize?: QueryPageSize;
 }
 
 export interface EstimateQueryOutput {
@@ -1868,10 +1838,8 @@ export interface ExecuteQueryInput {
    */
   graphId: GraphId;
   /**
-   * The Cypher statement to run.
-   *
-   * A statement outside the supported subset is refused at parse time
-   * with {@link __errors.ValidationException | ValidationException} rather than approximated.
+   * The Cypher statement to run. Unsupported syntax returns
+   * {@link __errors.ValidationException | ValidationException}.
    */
   query: QueryStatement;
   /**
@@ -1890,66 +1858,41 @@ export interface ExecuteQueryInput {
    */
   executionMode?: QueryExecutionMode;
   /**
-   * Request cursor-based pagination for an indexed node read or a single-hop
-   * read anchored by a node's `{key: ...}`.
+   * Request cursor-based pagination for an indexed node read or a
+   * key-anchored single-hop read (no `SKIP`; `LIMIT` caps total rows).
+   * Property ordering (1–4 stored properties, or 1 neighbor property on a
+   * single directed type) requires a matching ready index; nulls sort
+   * last ascending and first descending. Single-hop pages can be short
+   * or empty while `nextToken` is present.
    *
-   * `LIMIT`, when present, caps the total rows across all pages.
-   * `pageSize` sets the maximum rows per page. Keyset reads require no `SKIP`.
-   * Node reads order by one to four stored properties. A single-hop read
-   * without `ORDER BY` pages in snapshot storage order across all matching
-   * relationship types. A directed hop of one named type can also order by
-   * one stored property of its neighbor.
-   *
-   * A property order requires a ready index scoped to a label required by
-   * the ordered node pattern, with the exact order and directions for
-   * multiple properties. A neighbor index also requires tuple seek metadata.
-   * Null and missing values sort last ascending and first descending.
-   * Use `IS NOT NULL` to exclude them.
-   * Unsupported queries return a validation error. A single-hop page can
-   * be short or empty while `nextToken` is present. Continue until the token
-   * is absent.
+   * For `CALL fulltext.search`, use `keyset` to read in ranked order.
+   * The call's `limit` caps all pages together. Omit it to browse
+   * up to 1,000 hits. Each page can visit every match.
    */
   paginationMode?: QueryPaginationMode;
   /**
-   * Continue a `keyset` query. Repeat the same query, parameters, `readView`,
-   * and `paginationMode`.
-   *
-   * The token keeps subsequent pages on the original committed snapshot,
-   * even if the graph changes. It expires 15 minutes after the first page;
-   * fetching another page does not extend it. Start a new query after expiry.
-   *
-   * A token continues only the query, graph and principal it was issued
-   * for. An altered token, or one presented for another of these, is
-   * refused with {@link __errors.ValidationException | ValidationException} and reason `invalidToken`, naming
-   * `nextToken`. A value outside the length or characters of a token is
-   * refused first, as any member outside its constraints is. API keys of
-   * one service account are one principal.
+   * Continue a `keyset` query with the same query, parameters,
+   * `readView`, and `paginationMode` (pinned to the original snapshot).
+   * It expires 15 minutes after the first page; fetching another page does not extend it.
+   * Tokens are bound to the query, graph, and principal (API keys of one
+   * service account share a principal); mismatched tokens return
+   * `invalidToken`.
    */
   nextToken?: NextToken;
   /**
-   * Required for every statement that mutates the graph; a missing
-   * token is refused before execution with clientTokenRequired. Ignored
-   * for reads. Generated clients populate it when omitted, so it stays
-   * optional in the input model.
-   *
-   * Keep the same token and inputs when retrying a lost response,
-   * concurrentModification or writeOutcomeUnknown. Retry protection is
-   * guaranteed for at least eight hours; a token may remain recognized
-   * longer, so always choose a new token for a new logical write.
-   * A different request under the token is refused with
-   * clientTokenMismatch. A retry of a committed write returns its original
-   * generation with replayed true and does not execute the statement again.
-   *
-   * A write refused with writeConflict or processingExhausted was not
-   * applied and its token is spent: a retry under that token cannot
-   * succeed, so submit the write again with a new token.
+   * Required for mutating statements (`clientTokenRequired` if missing);
+   * ignored for reads. Retry protection is guaranteed for at least eight
+   * hours; a token may remain recognized longer, so always choose a new
+   * token for a new logical write. Reusing a token spent by
+   * `writeConflict` or `processingExhausted` cannot succeed. See
+   * {@link ClientToken}.
    */
   clientToken?: ClientToken;
   /**
    * The maximum rows in one `keyset` page, from 1 to 100. Defaults to 100.
    * Requires paginationMode `keyset`; otherwise returns ValidationException
    * with fieldValidationFailed naming pageSize.
-   * LIMIT caps the total across all pages; omit LIMIT to page to the end.
+   * LIMIT caps the total across all pages. Text searches stop at 1,000 hits.
    */
   pageSize?: QueryPageSize;
 }
@@ -2022,6 +1965,17 @@ export interface ExecuteQueryOutput {
    * Absent for a queued write; use GetWrite to retrieve its outcome.
    */
   generation?: GraphGeneration;
+  /**
+   * True only when a ranked text search reached its overall limit
+   * and more hits exist. Narrow the query to see other matches.
+   */
+  textWindowExhausted?: TextWindowExhausted;
+  /**
+   * Present when `CALL fulltext.search` requests a total. Every page
+   * counts the same filtered search, including earlier matches.
+   * An empty search reports an exact zero.
+   */
+  textTotal?: TextTotal;
 }
 
 /**
@@ -2245,7 +2199,7 @@ export interface ExportJobData {
   progress?: ExportCounts;
   /**
    * The stable totals for `progress`. Present once the export has pinned
-   * its snapshot. Older jobs may omit them.
+   * its snapshot. May be absent if not recorded.
    */
   snapshotCounts?: ExportSnapshotCounts;
   /**
@@ -2254,7 +2208,7 @@ export interface ExportJobData {
   failureReason?: ExportFailureReason;
   /**
    * What could not be encoded, when `failureReason` is `unsupportedValue`
-   * and the worker recorded a detail.
+   * and a detail is available.
    */
   failureDetail?: ExportFailureDetail;
   /**
@@ -2404,7 +2358,7 @@ export type FilterFlag = boolean;
 
 export interface GetAuditConfigurationInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
 }
@@ -2426,12 +2380,11 @@ export interface GetAuditSearchInput {
    */
   auditSearchId: AuditSearchId;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * The maximum number of results to return on this page.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
 }
@@ -2462,19 +2415,18 @@ export interface GetAuditSearchOutput {
    */
   buckets?: AuditTimelineBucketList;
   /**
-   * Present when more results remain. Pass it into the next request;
-   * absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
   /**
-   * Suggested polling delay, in whole seconds. Absent once the work is terminal.
+   * Suggested polling delay while in progress.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
 
 export interface GetBalanceInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
 }
@@ -2488,7 +2440,7 @@ export interface GetBalanceOutput {
 
 export interface GetExportConnectorInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
 }
@@ -2535,7 +2487,7 @@ export interface GetExportOutput {
    */
   export: ExportJobData;
   /**
-   * Suggested polling delay, in whole seconds. Absent once the work is terminal.
+   * Suggested polling delay while in progress.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
@@ -2557,8 +2509,7 @@ export interface GetGraphBackupOutput {
    */
   backup: GraphBackupData;
   /**
-   * Suggested polling delay, in whole seconds. The Retry-After header
-   * carries this value only while the backup is being created.
+   * Suggested polling delay while the backup is being created.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
@@ -2579,6 +2530,24 @@ export interface GetGraphBackupScheduleOutput {
    * The backup schedule's current configuration and state.
    */
   schedule: GraphBackupScheduleData;
+}
+
+export interface GetGraphByNameInput {
+  /**
+   * The organization that owns the requested resources.
+   */
+  organizationId: OrganizationId;
+  /**
+   * The graph's display name, unique within the organization.
+   */
+  name: GraphName;
+}
+
+export interface GetGraphByNameOutput {
+  /**
+   * The graph's current metadata.
+   */
+  graph: GraphData;
 }
 
 export interface GetGraphGroupInput {
@@ -2674,20 +2643,18 @@ export interface GetGraphMetricsInput {
    */
   periodSeconds?: MetricPeriodSeconds;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * The maximum number of results to return on this page.
+   * Maximum results per page.
    */
   maxResults?: MetricMaxResults;
 }
 
 export interface GetGraphMetricsOutput {
   /**
-   * The period width used, echoed so that a defaulted request says what
-   * it defaulted to.
+   * The period width used for these results.
    */
   periodSeconds: MetricPeriodSeconds;
   /**
@@ -2719,7 +2686,7 @@ export interface GetGraphMetricsOutput {
    */
   periods: MetricPeriodList;
   /**
-   * Present when there are more results. Absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -2748,15 +2715,14 @@ export interface GetGraphRestoreJobOutput {
    */
   job: GraphRestoreJobData;
   /**
-   * Suggested polling delay, in whole seconds. The Retry-After header
-   * carries this value only while the restore job is in progress.
+   * Suggested polling delay while the restore job is in progress.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
 
 export interface GetImportConnectorInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
 }
@@ -2802,7 +2768,7 @@ export interface GetImportOutput {
    */
   import: ImportJobData;
   /**
-   * Suggested polling delay, in whole seconds. Absent once the work is terminal.
+   * Suggested polling delay while in progress.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
@@ -2831,7 +2797,7 @@ export interface GetIndexOutput {
 
 export interface GetOrganizationMetricsInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
   /**
@@ -2852,12 +2818,11 @@ export interface GetOrganizationMetricsInput {
    */
   periodSeconds?: MetricPeriodSeconds;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * The maximum number of results to return on this page.
+   * Maximum results per page.
    */
   maxResults?: MetricMaxResults;
 }
@@ -2896,8 +2861,7 @@ export interface GetOrganizationMetricsOutput {
    */
   periods: MetricPeriodList;
   /**
-   * Present when more results remain. Pass it into the next request;
-   * absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -2923,14 +2887,14 @@ export interface GetQueryJobOutput {
    */
   job: QueryJobData;
   /**
-   * Suggested polling delay, in whole seconds. Absent once the work is terminal.
+   * Suggested polling delay while in progress.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
 
 export interface GetSpendCapInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
 }
@@ -2944,7 +2908,7 @@ export interface GetSpendCapOutput {
 
 export interface GetUsageInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
   /**
@@ -2956,8 +2920,7 @@ export interface GetUsageInput {
 
 export interface GetUsageOutput {
   /**
-   * The month reported, echoed so that a defaulted request says what it
-   * defaulted to.
+   * The month reported.
    */
   month: Month;
   /**
@@ -3724,16 +3687,10 @@ export interface GraphData {
    */
   updatedAt: DateTime;
   /**
-   * The last reported version of the graph's contents.
-   *
-   * This value can lag recently committed writes. For read-your-writes,
-   * pass the generation returned by the write as `readView.atLeastGeneration`
-   * to {@link __client.LeylineClient.executeQuery | LeylineClient.executeQuery}, rather than relying on graph metadata.
-   *
-   * Synchronous writes are folded into it, the counts and the sizes in the
-   * background, in batches. A graph that has taken only a few small writes
-   * waits longest: it can keep reporting zero counts and no sizes long
-   * after queries return its data.
+   * Last reported graph version. Can lag recent synchronous writes (batches
+   * fold in the background), so zero counts or absent sizes do not mean the
+   * graph is empty. For read-your-writes, pass a write's `generation` as
+   * `readView.atLeastGeneration` to {@link __client.LeylineClient.executeQuery | LeylineClient.executeQuery}.
    */
   generation: GraphGeneration;
   /**
@@ -3753,7 +3710,7 @@ export interface GraphData {
    * How much storage this graph's data occupies, in bytes, not counting its
    * indexes — those are billed separately and reported on each index.
    *
-   * Absent until it has first been measured, rather than reported as zero.
+   * Absent until first measured.
    * Measuring trails the newest synchronous writes as `generation` does, so
    * a graph that already answers queries can have no size yet.
    */
@@ -3780,9 +3737,9 @@ export interface GraphData {
   searchMetadata?: GraphSearchMetadata;
   /**
    * The history this graph's commits are retained in. Reported by
-   * GetGraph once the graph has a history identity, which any read or
-   * policy of it establishes; absent from listings and batch reads, and
-   * from a graph nothing has yet retained.
+   * {@link __client.LeylineClient.getGraph | LeylineClient.getGraph} and {@link __client.LeylineClient.getGraphByName | LeylineClient.getGraphByName} once the graph has a history identity,
+   * which any read or policy of it establishes; absent from listings and
+   * batch reads, and from a graph nothing has yet retained.
    */
   historyId?: GraphHistoryId;
 }
@@ -3898,19 +3855,12 @@ export interface GraphHistoryData {
    */
   earliestReadableAt?: DateTime;
   /**
-   * The newest instant offered for a read or restore that is already
-   * settled: no commit can still land at or before it. It is never recent
-   * enough to still be settling, so just after a change it can move forward
-   * on its own. Reading it settles nothing: on an idle graph it goes no
-   * further than the last settlement on record, which is the graph's latest
-   * change, a later instant a restore selected, or background maintenance
-   * settling captured or queried history. Absent when nothing is settled and
-   * readable. A query can name a later instant: until it is settled the
-   * query is refused with 409 `historyCommitPending`, so repeat the same
-   * request. The window between the two bounds can contain gaps where
-   * capture was disabled; ListGraphHistoryIntervals lists each readable
-   * range. After capture ends, a later instant can also be selectable while
-   * the state current when capture ended is still retained.
+   * Newest settled instant available for reads or restores (never lags into
+   * an unsettled commit). Reading it does not advance settlement on an idle
+   * graph. Queries selecting a later instant return 409
+   * `historyCommitPending` until settled. Gaps where capture was disabled
+   * are listed by {@link __client.LeylineClient.listGraphHistoryIntervals | LeylineClient.listGraphHistoryIntervals}. Absent when nothing is
+   * settled and readable.
    */
   latestReadableAt?: DateTime;
   /**
@@ -4151,25 +4101,15 @@ export type GraphName = string;
 /**
  * Select the committed graph state to read.
  *
- * Omission or `latest` selects the newest state currently visible to the
- * service. It can lag a commit that another request just made, and
- * successive `latest` reads are not guaranteed to be monotonic: a later
- * request can be served an older state than an earlier one. To read your
- * own writes, pass the highest `generation` you have seen for the
- * graph as `atLeastGeneration`; the selected state is at least that new.
+ * Defaults to `latest` (newest state currently visible; may lag recent writes
+ * and is not guaranteed monotonic). Pass a prior write's `generation` as
+ * `atLeastGeneration` for read-your-writes.
  *
- * Use `generation` to select an exact retained state. `timestamp` selects
- * the newest commit at or before an instant within a retained capture
- * interval. It names the instant to the microsecond: RFC 3339 text with up
- * to six fractional digits, such as a commit's `committedAt`.
- * A `timestamp` too recent to select a stable commit is refused with
- * 409 `historyCommitPending`; repeat the same request unchanged after
- * `Retry-After`. That is distinct from `generationNotReached`, which means
- * the graph has not reached the generation `atLeastGeneration` asked for.
- *
- * Exact generations and timestamps require history read access as well as
- * graph read access. `latest` and `atLeastGeneration` need graph read
- * access only. Writes can use only `latest`.
+ * `generation` selects an exact retained state; `timestamp` selects the newest
+ * commit at or before an RFC 3339 instant (up to microsecond precision). A
+ * `timestamp` still settling returns 409 `historyCommitPending` (distinct from
+ * `generationNotReached` for `atLeastGeneration`). Exact generations and
+ * timestamps also require history read access. Writes use `latest`.
  */
 export type GraphReadView =
   | {
@@ -4269,8 +4209,8 @@ export interface GraphRestoreJobData {
    */
   failureReason?: RecoveryFailureReason;
   /**
-   * The graph id reserved at admission. {@link __client.LeylineClient.getGraph | LeylineClient.getGraph} returns 404 for this id
-   * until the job has succeeded. Older jobs may omit it.
+   * The graph id assigned when the job is created. {@link __client.LeylineClient.getGraph | LeylineClient.getGraph} returns 404
+   * for this id until the job has succeeded. May be absent if not recorded.
    */
   targetGraphId?: GraphId;
 }
@@ -4377,8 +4317,8 @@ export interface GraphRestoreJobSummary {
    */
   failureReason?: RecoveryFailureReason;
   /**
-   * The graph id reserved at admission. {@link __client.LeylineClient.getGraph | LeylineClient.getGraph} returns 404 for this id
-   * until the job has succeeded. Older jobs may omit it.
+   * The graph id assigned when the job is created. {@link __client.LeylineClient.getGraph | LeylineClient.getGraph} returns 404
+   * for this id until the job has succeeded. May be absent if not recorded.
    */
   targetGraphId?: GraphId;
 }
@@ -5090,22 +5030,12 @@ export type ImportFileStatus = (typeof ImportFileStatus)[keyof typeof ImportFile
  */
 export const ImportFormat = {
   /**
-   * One JSON object per line. A node can be
-   * `{"key": "alice", "labels": ["Person"], "name": "Alice"}`.
-   * An edge can be
-   * `{"src": "alice", "label": "FOLLOWS", "dst": "bob", "since": 2024}`:
-   * `label` is the relationship's type, and every other member of an edge
-   * row is a relationship property.
-   * A property's type is the type of its JSON value: a string, a number
-   * (one written without a fraction or exponent is an integer, any other
-   * a float) or a boolean.
-   * A `null` property is left out; arrays and objects are refused, as is
-   * a name beginning `__`. Node and relationship properties follow these
-   * same rules.
-   * Rows with the same source, type and target are one relationship; when
-   * they carry different properties, one of the rows is kept and which
-   * one is not specified. A row that carries properties is kept over one
-   * that has none.
+   * One JSON object per line: nodes use `{"key", "labels", ...}` and edges
+   * use `{"src", "label", "dst", ...}` (where `label` is the relationship
+   * type). Property values must be strings, integers/floats, or booleans;
+   * `null` omits the property, and arrays, objects, or `__`-prefixed names
+   * are refused. Duplicate `(src, type, dst)` rows collapse to one
+   * relationship (keeping one with properties over one without).
    */
   JSONL: "jsonl",
   /**
@@ -5209,47 +5139,21 @@ export interface ImportJobData {
 }
 
 /**
- * What one rule for a set of files says about them. Files whose name
- * matches `pattern` (a glob; `*` matches any run of characters, `/`
- * included) get `header` applied as their column names. Their first line
- * is skipped as the file's own header unless `skipFirstLine` is `false`,
- * which makes it the first row of data. A mapping also gives `label` or
- * `edgeType` where the file has no `:LABEL` or `:TYPE` column —
- * LDBC keeps both in the directory name.
+ * Per-file CSV rule matching `pattern` (`*` matches `/` too): applies
+ * `header` as column names, skips the file's first line unless `skipFirstLine`
+ * is `false`, and optionally supplies `label` or `edgeType`.
  *
- * The header is in the Neo4j bulk-load dialect: `id:ID(Person)` names a
- * key column in the `Person` ID space, `:START_ID(Person)` and
- * `:END_ID(Comment)` the endpoints of an edge file, `name:string` a
- * property with a type. An ID space makes keys unique across files
- * whose ids overlap; the stored key becomes `Person:14`.
+ * Headers use the Neo4j bulk-load dialect (`id:ID(Person)`,
+ * `:START_ID(Person)`, `:END_ID(Comment)`, `name:string`). ID spaces prefix
+ * stored keys (e.g. `Person:14`). Case-insensitive property types are
+ * `string`, `char`, `int`, `long`, `short`, `byte`, `float`, `double`, and
+ * `boolean`; any other suffix (including empty, `date`, `point`, `vector`,
+ * `float[]`, `IGNORE`) is refused.
  *
- * The suffix after a property's colon is the column's type, matched without
- * regard to case. The supported types are `string`, `char`, `int`, `long`,
- * `short`, `byte`, `float`, `double` and `boolean`. Every other suffix is
- * refused, an empty one included: unknown or reserved types such as `date`,
- * `datetime`, `point`, `vector` and `float[]`, and the `IGNORE` marker.
- * {@link __client.LeylineClient.createImport | LeylineClient.createImport} refuses such a `header` as invalid input naming the column.
- * An import whose file declares one in its own header line fails with
- * `unsupportedColumnType`, when that line names an `:ID`, `:START_ID` or
- * `:END_ID` column or a mapping matches the file; any other file's rows are
- * refused, as no row of it names a node or an edge.
- *
- * Surrounding whitespace is removed from every cell first, and a cell that
- * is empty or only whitespace leaves the property out. What remains is read
- * by the column's type: `int`, `long`, `short` and `byte` store an integer;
- * `float` and `double` a finite float; `boolean` `true` or `false`; and
- * `string` and `char` keep the text as it is, never turning it into a number
- * or a boolean even when it looks like one. A value that does not fit its
- * declared type (`n/a` in an `int` column, `NaN` in a `float` column, `yes`
- * in a `boolean` column) refuses its row, which is counted with the other
- * refused rows. A column with no suffix is read by its text: a number
- * written without a fraction or exponent is an integer, another number a
- * float, `true` or `false` a boolean, and anything else a string. A whole
- * number outside the signed 64-bit range is not rounded to a float: it is
- * stored as a string, as written. The key, label and endpoint columns
- * (`:ID`, `:LABEL`, `:START_ID`, `:END_ID`, `:TYPE`) name roles, not
- * types. All of this holds for an edge file's property columns as for a
- * node file's: they are edge properties.
+ * Cells are trimmed; empty cells omit the property. Typed cells must parse
+ * for their declared type (otherwise the row is refused). Untyped cells are
+ * inferred as integer (or string if outside signed 64-bit range), finite
+ * float, boolean (`true`/`false`), or string.
  */
 export interface ImportMapping {
   /**
@@ -5313,9 +5217,6 @@ export type ImportPartList = ImportPart[];
 /**
  * Which stage a running import has reached, in order.
  *
- * Reported as a named stage rather than a percentage, which would imply more
- * precision than exists.
- *
  * This enum is open: new values can be added, so keep a value you do not know.
  */
 export const ImportPhase = {
@@ -5346,9 +5247,6 @@ export const ImportPhase = {
 } as const;
 /**
  * Which stage a running import has reached, in order.
- *
- * Reported as a named stage rather than a percentage, which would imply more
- * precision than exists.
  *
  * This enum is open: new values can be added, so keep a value you do not know.
  */
@@ -5640,11 +5538,10 @@ export interface ImportUpload {
 }
 
 /**
- * How far along a running index build is.
+ * Current stage of a running index build.
  *
- * Present only while `status` is `creating`. Reported as a named stage rather
- * than a percentage, because a percentage would imply more precision than
- * exists — except during `build`, which reports real counts.
+ * Present only while `status` is `creating`. During `build`,
+ * `slicesCompleted` and `slicesTotal` track progress.
  *
  * This enum is open: new values can be added, so keep a value you do not know.
  */
@@ -5663,11 +5560,10 @@ export const IndexBuildPhase = {
   COMMIT: "commit",
 } as const;
 /**
- * How far along a running index build is.
+ * Current stage of a running index build.
  *
- * Present only while `status` is `creating`. Reported as a named stage rather
- * than a percentage, because a percentage would imply more precision than
- * exists — except during `build`, which reports real counts.
+ * Present only while `status` is `creating`. During `build`,
+ * `slicesCompleted` and `slicesTotal` track progress.
  *
  * This enum is open: new values can be added, so keep a value you do not know.
  */
@@ -5843,11 +5739,10 @@ export const IndexStatus = {
    */
   READY: "ready",
   /**
-   * Declared and kept up to date for new writes while its build passes
-   * over existing data. Queries ignore it until that build completes,
-   * because an index covering only part of a graph would silently miss
-   * the rest. An index whose build completed can stay `creating` a short
-   * time before it becomes `ready`, and a query can use it then.
+   * Declared and updated for new writes while its build passes over
+   * existing data. Queries ignore it until its build completes. An index
+   * whose build completed can stay `creating` a short time before it
+   * becomes `ready`, and a query can use it then.
    */
   CREATING: "creating",
   /**
@@ -5870,7 +5765,7 @@ export type IndexStatus = (typeof IndexStatus)[keyof typeof IndexStatus];
 
 /**
  * The index's lookup method. `sorted` supports ordered property lookups.
- * `fullText` supports token and fuzzy search on a string property.
+ * `fullText` supports whole words, last-word prefixes and fuzzy search on a string property.
  *
  * This enum is open: new values can be added, so keep a value you do not know.
  * Treat an index of a type you do not know as one you do not handle.
@@ -5887,7 +5782,7 @@ export const IndexType = {
 } as const;
 /**
  * The index's lookup method. `sorted` supports ordered property lookups.
- * `fullText` supports token and fuzzy search on a string property.
+ * `fullText` supports whole words, last-word prefixes and fuzzy search on a string property.
  *
  * This enum is open: new values can be added, so keep a value you do not know.
  * Treat an index of a type you do not know as one you do not handle.
@@ -6056,9 +5951,7 @@ export type JobsFinishedList = JobsFinished[];
 /**
  * A node label — the `Work` in `MATCH (n:Work)`.
  *
- * Same rules as a property name, because both have to be writable in a query:
- * a label you could not name in Cypher would be a label you could never ask
- * for.
+ * Same rules as a property name.
  */
 export type LabelName = string;
 
@@ -6114,7 +6007,7 @@ export interface ListActiveExportsOutput {
 
 export interface ListBusiestGraphsInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
   /**
@@ -6184,12 +6077,11 @@ export interface ListExportsInput {
    */
   status?: ExportStatuses;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * Up to 100. Defaults to 100.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
 }
@@ -6200,7 +6092,7 @@ export interface ListExportsOutput {
    */
   exports: ExportSummaryList;
   /**
-   * Present when there are more results. Absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -6230,12 +6122,11 @@ export interface ListGraphBackupSchedulesInput {
    */
   createdBefore?: DateTime;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * The maximum number of results to return on this page.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
 }
@@ -6246,8 +6137,7 @@ export interface ListGraphBackupSchedulesOutput {
    */
   schedules: GraphBackupScheduleSummaryList;
   /**
-   * Present when more results remain. Pass it into the next request;
-   * absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -6285,12 +6175,11 @@ export interface ListGraphBackupsInput {
    */
   createdBefore?: DateTime;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * The maximum number of results to return on this page.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
 }
@@ -6301,8 +6190,7 @@ export interface ListGraphBackupsOutput {
    */
   backups: GraphBackupSummaryList;
   /**
-   * Present when more results remain. Pass it into the next request;
-   * absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -6313,12 +6201,11 @@ export interface ListGraphGroupsInput {
    */
   organizationId: OrganizationId;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * The maximum number of results to return on this page.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
 }
@@ -6329,8 +6216,7 @@ export interface ListGraphGroupsOutput {
    */
   groups: GraphGroupList;
   /**
-   * Present when more results remain. Pass it into the next request;
-   * absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -6352,12 +6238,11 @@ export interface ListGraphHistoriesInput {
    */
   status?: GraphHistoryStatuses;
   /**
-   * The maximum number of results to return on this page.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
 }
@@ -6368,8 +6253,7 @@ export interface ListGraphHistoriesOutput {
    */
   histories: GraphHistorySummaryList;
   /**
-   * Present when more results remain. Pass it into the next request;
-   * absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -6384,12 +6268,11 @@ export interface ListGraphHistoryIntervalsInput {
    */
   historyId: GraphHistoryId;
   /**
-   * The maximum number of results to return on this page.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
 }
@@ -6400,8 +6283,7 @@ export interface ListGraphHistoryIntervalsOutput {
    */
   intervals: HistoryIntervalList;
   /**
-   * Present when more results remain. Pass it into the next request;
-   * absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -6438,12 +6320,11 @@ export interface ListGraphRestoreJobsInput {
    */
   createdBefore?: DateTime;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * The maximum number of results to return on this page.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
 }
@@ -6454,8 +6335,7 @@ export interface ListGraphRestoreJobsOutput {
    */
   jobs: GraphRestoreJobSummaryList;
   /**
-   * Present when more results remain. Pass it into the next request;
-   * absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -6488,8 +6368,7 @@ export interface ListGraphsInput {
    */
   pinnedOnly?: FilterFlag;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
@@ -6500,11 +6379,11 @@ export interface ListGraphsInput {
 
 export interface ListGraphsOutput {
   /**
-   * Graphs returned on this page or by this batch.
+   * Graphs returned on this page.
    */
   graphs: GraphList;
   /**
-   * Present when there are more results. Absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -6519,12 +6398,11 @@ export interface ListIndexesInput {
    */
   graphId: GraphId;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * Up to 100. Defaults to 100.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
 }
@@ -6535,7 +6413,7 @@ export interface ListIndexesOutput {
    */
   indexes: IndexList;
   /**
-   * Present when there are more results. Absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -6554,12 +6432,11 @@ export interface ListQueryJobResultsInput {
    */
   jobId: QueryJobId;
   /**
-   * The maximum number of results to return on this page.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
 }
@@ -6582,8 +6459,7 @@ export interface ListQueryJobResultsOutput {
    */
   readView: ResolvedGraphReadView;
   /**
-   * Present when more results remain. Pass it into the next request;
-   * absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -6603,12 +6479,11 @@ export interface ListQueryJobsInput {
    */
   status?: QueryJobStatuses;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * Up to 100. Defaults to 100.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
 }
@@ -6619,23 +6494,22 @@ export interface ListQueryJobsOutput {
    */
   jobs: QueryJobList;
   /**
-   * Present when there are more results. Absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
 
 export interface ListRatesInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * Up to 100. Defaults to 100.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
 }
@@ -6646,19 +6520,18 @@ export interface ListRatesOutput {
    */
   rates: RateList;
   /**
-   * Present when there are more results. Absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
 
 export interface ListRegionsInput {
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * Maximum results per page. Defaults to 100.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
 }
@@ -6669,14 +6542,14 @@ export interface ListRegionsOutput {
    */
   regions: RegionSummaryList;
   /**
-   * Present when there are more results. Absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
 
 export interface ListUsageDaysInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
   /**
@@ -6684,8 +6557,7 @@ export interface ListUsageDaysInput {
    */
   month?: Month;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
@@ -6696,8 +6568,7 @@ export interface ListUsageDaysInput {
 
 export interface ListUsageDaysOutput {
   /**
-   * The month reported, echoed so that a defaulted request says what it
-   * defaulted to.
+   * The month reported.
    */
   month: Month;
   /**
@@ -6705,14 +6576,14 @@ export interface ListUsageDaysOutput {
    */
   days: UsageDayList;
   /**
-   * Present when there are more results. Absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
 
 export interface ListUsageLineItemsInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
   /**
@@ -6724,20 +6595,18 @@ export interface ListUsageLineItemsInput {
    */
   graphId?: GraphId;
   /**
-   * The token from the previous response. Keep other filters unchanged.
-   * Omit it to start from the first page.
+   * Continuation token from the previous page. See {@link NextToken}.
    */
   nextToken?: NextToken;
   /**
-   * Up to 100. Defaults to 100.
+   * Maximum results per page.
    */
   maxResults?: MaxResults;
 }
 
 export interface ListUsageLineItemsOutput {
   /**
-   * The month reported, echoed so that a defaulted request says what it
-   * defaulted to.
+   * The month reported.
    */
   month: Month;
   /**
@@ -6745,7 +6614,7 @@ export interface ListUsageLineItemsOutput {
    */
   lineItems: UsageLineItemList;
   /**
-   * Present when there are more results. Absent on the last page.
+   * Cursor for the next page; absent on the last page.
    */
   nextToken?: NextToken;
 }
@@ -6766,38 +6635,8 @@ export type MaxResults = number;
 export type MetadataCurrent = boolean;
 
 /**
- * Identifies one thing that is measured and billed.
- *
- * The current meters:
- *
- * - `storage.data`, `storage.index`: graph data and index bytes held, per
- *   GB-month (decimal GB, prorated by the day).
- * - `storage.history`: bytes a graph's retained history keeps beyond its
- *   current data (what superseded commits released and retention still
- *   holds), per GB-month.
- * - `query.readRequests`: queries answered and algorithm jobs completed, per
- *   million.
- * - `query.writeRequests`: writes accepted, synchronous or queued, per
- *   million.
- * - `query.readUnits`: 4 KiB of graph data examined, per million.
- * - `query.writeUnits`: 4 KiB write units per distinct node or relationship
- *   a write creates, changes or deletes, rounded up per entity per statement,
- *   per million.
- * - `algorithm.computeUnits`: blended compute and storage-I/O work of a graph
- *   algorithm job (`CALL`), anchored to fixed reference weights, per million.
- * - `import.bytes`: source bytes a completed import read, per GB.
- * - `export.bytes`: stored bytes of the graph snapshot a completed export
- *   read (data and index, as the storage meters measure them), per GB. It
- *   does not depend on the format or on the bytes written.
- * - `storage.backup`, `storage.backupReplica`: backup bytes retained, per
- *   GB-month.
- * - `backup.restoreBytes`, `backup.replicationBytes`: bytes restored from a
- *   backup and bytes copied to another region, per GB.
- * - `transfer.egressBytes`: response bytes sent for graph requests, as sent
- *   (after compression), per GB.
- *
- * The identifier is the stable part of the contract; new meters may be added
- * over time without disturbing these.
+ * Identifies one measured and billed meter. See {@link __client.LeylineClient.listRates | LeylineClient.listRates} for active meters
+ * and pricing units. New meters may be added without affecting existing ones.
  */
 export type MeterId = string;
 
@@ -6918,9 +6757,8 @@ export interface MetricPeriod {
   /**
    * Read units metered for interactive queries, reads performed by writes,
    * and non-algorithm query jobs. Job usage is counted in the period the
-   * job ended. This includes historical read units from algorithm jobs
-   * billed before the `algorithm.computeUnits` meter was introduced.
-   * Current `CALL` algorithm jobs bill on `algorithm.computeUnits`.
+   * job ended. Includes historical algorithm read units; current `CALL`
+   * algorithm jobs bill on `algorithm.computeUnits`.
    */
   readUnits: ReadUnits;
   /**
@@ -7072,116 +6910,71 @@ export type MetricPeriodSeconds = number;
  */
 export interface MetricTotals {
   /**
-   * Queries answered successfully, history queries included.
+   * See `MetricPeriod.readRequests`.
    */
   readRequests: Count;
   /**
-   * Writes answered successfully: committed, accepted into the queue, or
-   * the replay of a write that had already committed.
+   * See `MetricPeriod.writeRequests`.
    */
   writeRequests: Count;
   /**
-   * Read units metered for interactive queries, reads performed by writes,
-   * and non-algorithm query jobs. This includes historical read units from
-   * algorithm jobs billed before the `algorithm.computeUnits` meter was
-   * introduced. Current `CALL` algorithm jobs bill on `algorithm.computeUnits`.
+   * See `MetricPeriod.readUnits`.
    */
   readUnits: ReadUnits;
   /**
-   * Write units billed (4 KiB chunks per changed node or relationship),
-   * counted when they commit.
+   * See `MetricPeriod.writeUnits`.
    */
   writeUnits: WriteUnits;
   /**
-   * Response bytes sent for the graph's requests, whichever operation, as
-   * sent: compressed when the caller accepted it.
+   * See `MetricPeriod.egressBytes`.
    */
   egressBytes: ByteCount;
   /**
-   * Requests answered with a 4xx status other than 401 to 404 and 429, and
-   * other than a 409 `processingExhausted`: a statement that was rejected,
-   * a statement stopped by its own limits (which is billed for the work it
-   * did), or a conflict that a retry resolves.
+   * See `MetricPeriod.clientErrors`.
    */
   clientErrors: Count;
   /**
-   * Requests answered with a 5xx status, and synchronous writes refused
-   * with 409 `processingExhausted`, which the service gave up on with the
-   * statement not at fault. A request that received no answer at all is
-   * not counted.
+   * See `MetricPeriod.serverErrors`.
    */
   serverErrors: Count;
   /**
-   * Requests refused with HTTP 429 for a rate, concurrency or capacity
-   * limit; the error's `quotaCode` names it. Wait as directed before
-   * retrying. For a graph: the refusals made once the request had reached
-   * the graph. A request refused before that, a graph's write-rate limit
-   * included, is counted for the organization only.
+   * See `MetricPeriod.throttledRequests`.
    */
   throttledRequests: Count;
   /**
-   * Requests refused with HTTP 402: the organization reached its spend cap
-   * or has no balance left. They succeed again once the cap is raised,
-   * credit is added or the month turns.
+   * See `MetricPeriod.billingRefusals`.
    */
   billingRefusals: Count;
   /**
-   * Of the requests answered successfully, those that had to open the
-   * graph from storage before they could run, which is the usual cause of
-   * a slow request after a quiet spell. Each of those responses says so:
-   * its `stats.cold` is true.
+   * See `MetricPeriod.coldStarts`.
    */
   coldStarts: Count;
   /**
-   * The limits that refused requests, with how many each refused: the
-   * requests counted in `throttledRequests` and `billingRefusals`, grouped
-   * by the `quotaCode` their error named. Only a limit that refused at
-   * least once is listed, most refusals first, and by `quotaCode` among
-   * equal counts. A refusal whose code is not one of the limits Leyline
-   * lists is counted in `throttledRequests` or `billingRefusals` but in no
-   * entry here, so the entries can add up to less than the two together.
-   * For a graph: the refusals made once the request had reached the
-   * graph, as for `throttledRequests`. Empty when nothing was refused.
+   * See `MetricPeriod.refusalsByLimit`.
    */
   refusalsByLimit: LimitRefusalList;
   /**
-   * Statements stopped by a limit of their own, which are counted in
-   * `clientErrors` and billed for the work they did.
+   * See `MetricPeriod.stoppedStatements`.
    */
   stoppedStatements: StoppedStatements;
   /**
-   * Queued writes the writer rejected, by the reason `GetWrite` reports
-   * for them (`rejectionReason`): accepted writes that changed nothing.
-   * Counted in the period the writer recorded the rejection, which is
-   * after the period the write was accepted in when it waited. A
-   * synchronous write that is refused is answered with an error and is
-   * counted in `clientErrors` or `serverErrors`, not here.
+   * See `MetricPeriod.rejectedWrites`.
    */
   rejectedWrites: RejectedWrites;
   /**
-   * How long answered queries took. Absent when no query was answered.
+   * See `MetricPeriod.readLatency`.
    */
   readLatency?: MetricLatency;
   /**
-   * How long answered queries took when they had to open the graph from
-   * storage first: the reads among the requests counted in `coldStarts`.
-   * Absent when no query opened its graph. `readLatency` covers these
-   * reads too.
+   * See `MetricPeriod.coldReadLatency`.
    */
   coldReadLatency?: MetricLatency;
   /**
-   * How long answered synchronous writes took, from receiving the request
-   * to the commit being answered. A queued write is not timed: its answer
-   * says only that it was accepted. Absent when no synchronous write was
-   * answered.
+   * See `MetricPeriod.writeLatency`.
    */
   writeLatency?: MetricLatency;
   /**
-   * How long the queued writes that committed waited, from the write
-   * being accepted to its commit: what a caller polling `GetWrite` sees
-   * as the time until `succeeded`. Rejected writes are not timed. A
-   * percentile is approximate, to within a factor of about 1.4 of the
-   * true value. Absent when no queued write committed.
+   * See `MetricPeriod.queuedWriteLag`.
    */
   queuedWriteLag?: MetricLatency;
   /**
@@ -7193,8 +6986,7 @@ export interface MetricTotals {
 }
 
 /**
- * An amount of money in millionths of a US dollar, so that no amount
- * depends on floating-point rounding. Never negative.
+ * An amount of money in millionths of a US dollar. Never negative.
  * Sent as a 64-bit integer, exact at every value: read it as an integer,
  * because a floating-point number loses digits above 9,007,199,254,740,991.
  */
@@ -7391,13 +7183,11 @@ export interface PutGraphGroupMembershipInput {
    */
   groupId?: GraphGroupId;
   /**
-   * The current revision returned by a resource read. A stale value returns
-   * ConflictException. Read again and reconcile before submitting a new request.
+   * Revision from the last read. A stale value returns `versionMismatch`.
    */
   expectedRevision: Revision;
   /**
-   * A token for this logical request. Generated clients supply one when omitted.
-   * Reuse the same token and inputs when retrying a lost response.
+   * Token for this logical request. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
 }
@@ -7439,8 +7229,7 @@ export interface PutGraphHistoryPolicyInput {
    */
   policy: HistoryPolicy;
   /**
-   * A token for this logical request. Generated clients supply one when omitted.
-   * Reuse the same token and inputs when retrying a lost response.
+   * Token for this logical request. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
 }
@@ -7536,15 +7325,14 @@ export interface QueryJobData {
   summary?: QueryJobSummary;
   /**
    * Read units estimated at submission. Independent of prices, discounts,
-   * free allowances, and caching. Can be absent on older jobs.
+   * free allowances, and caching. May be absent if not recorded.
    */
   estimatedReadUnits?: ReadUnits;
   /**
    * Read units metered for completed work, whether or not the job
    * succeeded. Caching and service retries do not increase this value.
    * Absent until the job ends, for a job stopped by a fault of the
-   * platform, on compute-unit-billed algorithm jobs, and on older jobs
-   * that did not record it.
+   * platform, on compute-unit-billed algorithm jobs, or if not recorded.
    */
   readUnits?: ReadUnits;
   /**
@@ -7559,19 +7347,18 @@ export interface QueryJobData {
    * How the metered work ended. Present once the job has ended with a
    * charge, including a job that failed after completing some work.
    * Absent for a job stopped by a fault of the platform, which is not
-   * charged, and on older jobs that did not record it.
+   * charged, or if not recorded.
    */
   usageOutcome?: JobUsageOutcome;
   /**
    * Compute units metered on `algorithm.computeUnits` for completed
    * algorithm work. Absent for non-algorithm query jobs, until the job
-   * ends, for a job stopped by a fault of the platform, and on older jobs
-   * billed in read units.
+   * ends, for a job stopped by a fault of the platform, or if not recorded.
    */
   computeUnits?: ComputeUnits;
   /**
    * Customer cost ceiling reserved for an algorithm job, in millionths of
-   * a US dollar. Absent on non-algorithm query jobs and on older jobs.
+   * a US dollar. Absent on non-algorithm query jobs or if not recorded.
    */
   maxCostMicroUsd?: AlgorithmJobMaxCostMicroUsd;
 }
@@ -7608,7 +7395,9 @@ export const QueryJobFailureReason = {
    */
   PREFLIGHT_FAILED: "preflightFailed",
   /**
-   * The algorithm did not complete for this snapshot.
+   * The algorithm did not complete for this snapshot. This includes a
+   * CALL that exhausted its compute budget before publishing its result,
+   * whether it returns rows or writes a property.
    */
   ALGORITHM_FAILED: "algorithmFailed",
   /**
@@ -7638,8 +7427,9 @@ export const QueryJobFailureReason = {
    */
   HOP_LIMIT_EXCEEDED: "hopLimitExceeded",
   /**
-   * The statement ran out of its time budget. The work completed before
-   * the stop is metered. Narrow the statement.
+   * A read query ran out of its time budget. The work completed before
+   * the stop is metered. Narrow the query. An algorithm CALL that runs
+   * out of compute time reports `algorithmFailed`.
    */
   QUERY_TIMEOUT: "queryTimeout",
   /**
@@ -7854,7 +7644,11 @@ export type QueryPaginationMode = (typeof QueryPaginationMode)[keyof typeof Quer
 export type QueryParameters = globalThis.Record<string, ResultValue | null>;
 
 /**
- * A Cypher statement.
+ * A Cypher statement. In `CALL fulltext.search`, use `prefix:true` to match
+ * the beginning of the last word. A whole spelling ranks first. Type
+ * more of the word if too many spellings match. Omit fuzzy matching.
+ * Use `total:'exact'` to count every match, or `total:'window'` to ask
+ * for proof through one hit past the limit. Both return `textTotal`.
  */
 export type QueryStatement = string;
 
@@ -8022,9 +7816,9 @@ export const QuotaCode = {
    */
   ORGANIZATION_BACKUP_REQUESTS: "organization.backupRequests",
   /**
-   * Graphs in one organization, across every home region. Reserved and
-   * retiring graphs, and a restore's reserved target, count until their
-   * lifecycle completes.
+   * Graphs in one organization, across every home region. Graphs being
+   * created, active, or deleted, and pending restore targets, count until
+   * finished.
    */
   ORGANIZATION_GRAPHS: "organization.graphs",
   /**
@@ -8515,13 +8309,9 @@ export type ResourceId = string;
 export type ResourceLocation = string;
 
 /**
- * What kind of thing an error refers to.
+ * The resource kind an error refers to.
  *
- * Modelled as named values rather than free text so that error handling can
- * branch on it safely.
  * This enum is open: new values can be added, so keep a value you do not know.
- * Treat a value you do not know as a thing you do not handle rather than as
- * a bug.
  */
 export const ResourceType = {
   /**
@@ -8614,13 +8404,9 @@ export const ResourceType = {
   CREDIT_PURCHASE: "creditPurchase",
 } as const;
 /**
- * What kind of thing an error refers to.
+ * The resource kind an error refers to.
  *
- * Modelled as named values rather than free text so that error handling can
- * branch on it safely.
  * This enum is open: new values can be added, so keep a value you do not know.
- * Treat a value you do not know as a thing you do not handle rather than as
- * a bug.
  */
 export type ResourceType = (typeof ResourceType)[keyof typeof ResourceType];
 
@@ -8688,30 +8474,14 @@ export type ResultRow = (ResultValue | null)[];
 export type ResultString = string;
 
 /**
- * One value in a query result, as exactly one alternative named for its kind.
+ * One value in a query result, encoded as a single-key object named for its
+ * kind. Cypher `null` is a bare JSON `null` (so collections are sparse).
+ * `integer` and `float` stay distinct; keep any unknown alternative added by
+ * a later API version.
  *
- * - `boolean`, `string`: a Cypher boolean or string.
- * - `integer`: a Cypher integer, exact over the whole signed 64-bit range.
- * - `float`: a Cypher float, always finite.
- * - `list`: a Cypher list; its elements are result values.
- * - `node`, `relationship`: the node or relationship a variable is bound to.
- * - `path`: the node keys and relationships of a path, in the order it walks
- *   them.
- *
- * A Cypher `null` is never an alternative: it is a JSON `null` wherever a
- * value can appear (a row's column, a list element, a property), so those
- * collections are sparse.
- *
- * An integer and a float are different alternatives, so `1` and `1.0` stay
- * distinct. A kind of value this version does not return can appear as a new
- * alternative in a later API version: keep a value whose alternative you do
- * not recognise instead of failing on it.
- *
- * Scalar and list values can also be supplied as query parameters. In a
- * parameter, write integer zero as `0`: `-0` is refused as an `integer` with
- * {@link __errors.ValidationException | ValidationException} and reason `cannotParse`. As a `float`, `-0` and
- * `-0.0` are accepted and keep their sign. The literal `-0` in query text is
- * the integer `0`.
+ * Scalar and list values can also be passed as query parameters. For
+ * `integer`, write zero as `0` (`-0` returns `cannotParse`); `float` accepts
+ * `-0` and `-0.0` with sign preserved.
  */
 export type ResultValue =
   | {
@@ -8790,7 +8560,7 @@ export interface RevertGraphInput {
    */
   readView: HistoricalReadView;
   /**
-   * A token for this logical revert. Generated clients supply it when omitted.
+   * Token for this logical revert. See {@link ClientToken}.
    * Reuse the same token and inputs to retrieve the original write for
    * 30 days from the first accepted selection.
    */
@@ -9367,8 +9137,7 @@ export interface StartAuditSearchInput {
    */
   bucketSizeSeconds?: AuditBucketSizeSeconds;
   /**
-   * A token for this logical request. Generated clients supply one when omitted.
-   * Reuse the same token and inputs when retrying a lost response.
+   * Token for this logical request. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
 }
@@ -9379,11 +9148,11 @@ export interface StartAuditSearchOutput {
    */
   search: AuditSearchData;
   /**
-   * The resource to poll, also returned in the Location header.
+   * Path to poll for status.
    */
   location: ResourceLocation;
   /**
-   * Suggested polling delay, in whole seconds. Absent once the work is terminal.
+   * Suggested polling delay while in progress.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
@@ -9402,8 +9171,7 @@ export interface StartExportInput {
    */
   exportId: ExportId;
   /**
-   * Stable token for this start attempt. Generated clients populate it
-   * when omitted.
+   * Token for this start attempt. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
 }
@@ -9414,11 +9182,11 @@ export interface StartExportOutput {
    */
   export: ExportJobData;
   /**
-   * The resource to poll, also returned in the Location header.
+   * Path to poll for status.
    */
   location: ResourceLocation;
   /**
-   * Suggested polling delay, in whole seconds. Absent once the work is terminal.
+   * Suggested polling delay while in progress.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
@@ -9463,8 +9231,7 @@ export interface StartImportInput {
    */
   importId: ImportId;
   /**
-   * Stable token for this start attempt. Generated clients populate it
-   * when omitted.
+   * Token for this start attempt. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
 }
@@ -9475,11 +9242,11 @@ export interface StartImportOutput {
    */
   import: ImportJobData;
   /**
-   * The resource to poll, also returned in the Location header.
+   * Path to poll for status.
    */
   location: ResourceLocation;
   /**
-   * Suggested polling delay, in whole seconds. Absent once the work is terminal.
+   * Suggested polling delay while in progress.
    */
   retryAfterSeconds?: RetryAfterSeconds;
 }
@@ -9536,7 +9303,7 @@ export interface TestExportDestinationOutput {
 
 export interface TestImportSourceInput {
   /**
-   * The organization whose resources this request addresses.
+   * The organization that owns the requested resources.
    */
   organizationId: OrganizationId;
   /**
@@ -9585,6 +9352,46 @@ export interface TestImportSourceOutput {
 }
 
 /**
+ * Eligible nodes across the whole text search, before the result limit
+ * or page boundary. Check the relation before displaying the count.
+ */
+export interface TextTotal {
+  /**
+   * Number of matching nodes proved by the search.
+   */
+  count: Count;
+  /**
+   * Whether this is the complete count or a lower bound.
+   */
+  relation: TextTotalRelation;
+}
+
+/**
+ * How the full number of matches compares with the reported count.
+ * This enum is open: new values can be added, so keep a value you do not know.
+ */
+export const TextTotalRelation = {
+  /**
+   * Exactly this many nodes matched.
+   */
+  EQ: "eq",
+  /**
+   * At least this many nodes matched. More may exist.
+   */
+  GTE: "gte",
+} as const;
+/**
+ * How the full number of matches compares with the reported count.
+ * This enum is open: new values can be added, so keep a value you do not know.
+ */
+export type TextTotalRelation = (typeof TextTotalRelation)[keyof typeof TextTotalRelation];
+
+/**
+ * More text matches exist beyond the ranked result window.
+ */
+export type TextWindowExhausted = boolean;
+
+/**
  * A tier's ceiling as a whole number of thousandths of a quoted unit, so
  * fractional quoted units remain exact. Every quoted unit is a
  * multiple of a thousand raw units, so no ceiling rounds when priced.
@@ -9613,13 +9420,11 @@ export interface UpdateGraphBackupInput {
    */
   backupId: GraphBackupId;
   /**
-   * Stable token for this logical request. Generated clients populate
-   * it when omitted; reuse it to retry after a lost response.
+   * Token for this logical request. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
   /**
-   * The current revision returned by a resource read. A stale value returns
-   * ConflictException. Read again and reconcile before submitting a new request.
+   * Revision from the last read. A stale value returns `versionMismatch`.
    */
   expectedRevision: Revision;
   /**
@@ -9653,13 +9458,11 @@ export interface UpdateGraphBackupScheduleInput {
    */
   scheduleId: GraphBackupScheduleId;
   /**
-   * Stable token for this logical request. Generated clients populate
-   * it when omitted; reuse it to retry after a lost response.
+   * Token for this logical request. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
   /**
-   * The current revision returned by a resource read. A stale value returns
-   * ConflictException. Read again and reconcile before submitting a new request.
+   * Revision from the last read. A stale value returns `versionMismatch`.
    */
   expectedRevision: Revision;
   /**
@@ -9721,13 +9524,11 @@ export interface UpdateGraphGroupInput {
    */
   description?: GraphDescription | null;
   /**
-   * The current revision returned by a resource read. A stale value returns
-   * ConflictException. Read again and reconcile before submitting a new request.
+   * Revision from the last read. A stale value returns `versionMismatch`.
    */
   expectedRevision: Revision;
   /**
-   * A token for this logical request. Generated clients supply one when omitted.
-   * Reuse the same token and inputs when retrying a lost response.
+   * Token for this logical request. See {@link ClientToken}.
    */
   clientToken?: ClientToken;
 }
@@ -9965,9 +9766,9 @@ export interface UsageLineMeter {
   /**
    * Base-unit count: bytes for storage, recovery, import and egress; request
    * counts for request meters; read, write, or compute units for those meters.
-   * Recovery storage is the day's average bytes held, floored. Costs use
-   * exact internal quantities before that rounding. Other storage uses
-   * the held byte count for this day, not a monthly quantity.
+   * Recovery storage is the day's average bytes held, floored. Costs are
+   * computed before that rounding. Other storage uses the held byte count
+   * for this day, not a monthly quantity.
    */
   quantity: Count;
   /**
@@ -10056,10 +9857,9 @@ export const ValidationExceptionReason = {
   QUERY_TIMEOUT: "queryTimeout",
   /**
    * A query ran, and its serialized result is larger than a synchronous
-   * response may carry (5 MiB). `fieldList` names `query`, because the
-   * remedy is a different statement: add or lower `LIMIT`, or page a
-   * compatible ordered read with `keyset` pagination. Repeating it
-   * unchanged fails the same way, so clients should not retry it.
+   * response may carry (5 MiB). `fieldList` names `query`. Add or lower
+   * `LIMIT`, or page a compatible ordered read with `keyset` pagination.
+   * Repeating it unchanged fails the same way, so clients should not retry it.
    */
   RESPONSE_TOO_LARGE: "responseTooLarge",
   /**
@@ -10076,10 +9876,9 @@ export const ValidationExceptionReason = {
    * It was refused before the rows were built, or as they passed the
    * limit, so nothing partial comes back and a write it would have made
    * was not applied.
-   * `fieldList` names `query`, because the remedy is a different
-   * statement: unwind shorter lists, filter or `LIMIT` the rows before an
-   * `UNWIND`, or aggregate. Repeating it unchanged fails the same way, so
-   * clients should not retry it.
+   * `fieldList` names `query`. Unwind shorter lists, filter or `LIMIT` the
+   * rows before an `UNWIND`, or aggregate. Repeating it unchanged fails the
+   * same way, so clients should not retry it.
    */
   ROW_LIMIT_EXCEEDED: "rowLimitExceeded",
   /**

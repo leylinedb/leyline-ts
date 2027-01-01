@@ -7,39 +7,26 @@ import type * as __errors from "./errors.js";
 import * as spec from "./schemas.js";
 
 /**
- * Leyline is a serverless graph database. Create graphs, import data, and
- * query it with Cypher. Leyline manages storage and capacity; charges follow
- * your usage.
+ * Leyline is a serverless graph database for Cypher queries and bulk imports.
  *
- * **Organizations.** Graphs and other organization resources are isolated
- * from resources in other organizations. User profiles and personal settings
- * belong to the signed-in user.
+ * **Organizations.** Organization resources are isolated across organizations.
+ * User profiles and personal settings belong to the signed-in user.
  *
- * **Authentication.** Send a service-account API key created in the Leyline
- * Console as `Authorization: Bearer <token>`. Assign roles to the service
- * account in the Leyline Console; an API key authenticates as that account
- * and inherits its bound roles and scopes. See the Authorization section of
- * each operation for its required roles. Operations that manage organizations,
- * members, invitations, role bindings, service accounts, keys, audit
- * configuration and spend caps require a suitably authorized signed-in user
- * session rather than an API key, and are managed through the Leyline Console
- * rather than the public SDKs. Sender-signed webhooks use their own
- * authentication.
+ * **Authentication.** Send a service-account API key as
+ * `Authorization: Bearer <token>`. Organization, member, role, service-account,
+ * key, audit-config, and spend-cap management require a signed-in user session
+ * in the Leyline Console. Sender-signed webhooks use their own authentication.
  *
- * **API release.** Send the release you were built against in the
- * `Leyline-Version` header on every request. A request without it, or naming
- * a release the service does not serve, is a 400 `ValidationException`.
- * The generated SDKs send it for you. Sender-signed webhooks do not carry it.
+ * **API release.** Send `Leyline-Version` on every request (generated SDKs set
+ * it; webhooks are exempt). Missing or unsupported values return 400
+ * `ValidationException`.
  *
- * **Errors.** Handle errors by their type and structured fields. Messages are
- * for people and may change.
+ * **Errors and pagination.** Handle errors by type and structured fields. Pass
+ * `nextToken` with unchanged filters until absent; a short or empty page can
+ * still carry `nextToken`.
  *
- * **Pagination.** Pass each response's `nextToken` into the next request.
- * Keep the same filters and continue until the response omits the token.
- * A short or empty page can still have a next page.
- *
- * **Timestamps and money.** Timestamps use RFC 3339 in UTC. Monetary fields
- * ending in `MicroUsd` contain millionths of a US dollar.
+ * **Timestamps and money.** Timestamps are RFC 3339 in UTC. `*MicroUsd`
+ * fields hold millionths of a US dollar.
  *
  * Fetch-based HTTP client. Construct with ClientConfig. Calls may run concurrently when custom fetch, middleware and credential providers support concurrency. The client owns no transport pool and has no close method; callers manage custom fetch resources.
  */
@@ -126,30 +113,18 @@ export class LeylineClient {
   }
 
   /**
-   * Cancel an unfinished query job permanently.
+   * Cancel an unfinished query job permanently (does not stop synchronous
+   * {@link LeylineClient.executeQuery} requests).
    *
-   * A successful response means the job is `cancelled`: it will produce no
-   * result, and an algorithm job commits nothing to the graph after this
-   * response. Cancellation rolls nothing back. An algorithm job that writes
-   * node properties can commit them in more than one generation, so
-   * properties it committed before this response stay on the graph.
-   *
-   * Repeating cancellation returns the cancelled job. A job that succeeded or
-   * failed returns {@link __errors.ConflictException | ConflictException} with `alreadyFinished`, and keeps its
-   * result or failure. Retry a lost response with the same request. The job
-   * remains available for inspection.
-   *
-   * The job stops counting against `organization.activeQueryJobs` at once. A
-   * step already running can finish after the response; its output is
-   * discarded. A cancelled job is metered for work completed before it stops,
-   * including that step, reported as `readUnits` with `usageOutcome`
-   * `cancelled`. Both can appear on the job after this response.
-   *
-   * A job that {@link LeylineClient.getQueryJob} does not show you returns
+   * Once cancelled, the job produces no result and commits nothing further;
+   * properties committed by an earlier algorithm step remain on the graph.
+   * Repeating cancellation returns the cancelled job; finished jobs return
+   * {@link __errors.ConflictException | ConflictException} (`alreadyFinished`). Hidden or missing jobs return
    * {@link __errors.ResourceNotFoundException | ResourceNotFoundException}.
    *
-   * Only query jobs are cancelled this way. A synchronous {@link LeylineClient.executeQuery} has
-   * no cancellation operation.
+   * The job releases its `organization.activeQueryJobs` slot immediately. An
+   * in-flight step may finish and be metered (`usageOutcome: cancelled`) with
+   * its output discarded.
    *
    * A permission internal to the service: granted by `graphAdmin`, `graphWriter` or `graphReader` at `allGraphs` or `graph`. A permission internal to the service, checked by the service: granted by `graphAdmin` or `graphWriter` at `allGraphs` or `graph`.
    *
@@ -166,25 +141,15 @@ export class LeylineClient {
   }
 
   /**
-   * Finish the upload of one declared import file.
+   * Finish uploading one declared import file after every `PUT` from
+   * {@link LeylineClient.startImportFileUpload} succeeds (assembles multipart uploads without a
+   * part list or ETags; confirms single-request uploads). Each part must match
+   * `partSizeBytes` (the final part holds the remainder), and together the parts
+   * must sum to `sizeBytes`; otherwise `uploadSizeMismatch` is returned.
    *
-   * Call it after every `PUT` of {@link LeylineClient.startImportFileUpload} has succeeded. For a
-   * file sent in parts this assembles the parts into the file; Leyline reads
-   * the parts the upload holds itself, so the call carries no part list and no
-   * entity tags. For a file sent in one request it confirms the file arrived,
-   * which {@link LeylineClient.startImport} checks for every file anyway.
-   * Each part must be exactly the size the upload gave (`partSizeBytes`, the
-   * last part the remainder), and together they must add up to the file's
-   * declared `sizeBytes`; a part of another size is refused with
-   * {@link __errors.ValidationException | ValidationException} (reason `uploadSizeMismatch`) and nothing is
-   * assembled.
-   *
-   * Repeating the request is safe, with no token: a file that has already
-   * arrived is answered with the import's current state. A file whose parts
-   * have not all arrived is refused with {@link __errors.ConflictException | ConflictException} (reason
-   * `uploadIncomplete`); send what {@link LeylineClient.startImportFileUpload} lists and call
-   * again. An import that has started or been cancelled before the file
-   * arrived is refused with reason `notAcceptingUploads`.
+   * Safe to repeat without a token: already-uploaded files return the current
+   * import state. Missing parts return `uploadIncomplete`; an import started or
+   * cancelled before the file arrived returns `notAcceptingUploads`.
    *
    * Granted by `graphAdmin` or `graphWriter` at `allGraphs` or `graph`.
    *
@@ -225,32 +190,20 @@ export class LeylineClient {
   }
 
   /**
-   * Create a graph.
-   *
-   * Leyline assigns the identifier and returns it as `id`; you choose the
-   * `name`, which must be unique within the organization. Every graph has a
-   * home region where its data lives; `homeRegion` selects it and defaults to
-   * the organization's `homeRegion`. The graph is usable as soon as this
-   * returns. {@link LeylineClient.listRegions} says which regions can be a home.
+   * Create a graph with a unique `name` in the organization and a fixed
+   * `homeRegion` (defaults to the organization's; see {@link LeylineClient.listRegions}). Usable as
+   * soon as this returns.
    *
    * A caller creating with graphCreator receives graphAdmin on the new graph
    * only, in the same transaction that creates it; retrying never restores a
-   * revoked grant. A caller that already holds graphAdmin in allGraphs scope
-   * administers the new graph through that binding and receives no binding of
-   * its own, so revoking it also ends the access it gave to this graph; a
-   * binding granted separately is unaffected.
-   * An organization may hold up to its configured graph limit
-   * across all home regions.
-   * Reserved and retiring graphs count until their lifecycle completes. Past
-   * the limit this returns ServiceQuotaExceededException, quota
+   * revoked grant. A caller with `allGraphs` `graphAdmin` inherits access with
+   * no extra binding. Graphs being created or deleted count toward
    * `organization.graphs`.
    *
    * Safe to repeat with the same `clientToken` for at least eight hours: the
    * original outcome is replayed, and different input is refused with
-   * `clientTokenMismatch`. A token may be recognised for longer while its graph
-   * exists; once the graph is deleted, the token starts a new request. A
-   * different creation attempt on a name that exists is a conflict — this
-   * operation never updates an existing graph. Change a name or description with
+   * `clientTokenMismatch`. Once the graph is deleted, the same token starts a
+   * new request. This operation never updates an existing graph; use
    * {@link LeylineClient.updateGraph}.
    *
    * A permission internal to the service: granted by `graphAdmin` at `allGraphs`; `graphCreator` at `organization`. A permission internal to the service, when a condition on the input holds: granted by `owner` or `graphGroupAdmin` at `organization`.
@@ -268,26 +221,16 @@ export class LeylineClient {
   }
 
   /**
-   * Create a backup of one committed graph state.
+   * Create a backup of one committed graph state. The caller also needs read
+   * access to the source graph.
    *
-   * Poll {@link LeylineClient.getGraphBackup} until the backup is `available` before relying on
-   * it for recovery. Deleting the source graph does not delete the backup.
-   * The backup expires at `expiresAt`, even if storage cleanup finishes later.
-   *
-   * Extra copies and retained backup bytes count against organization
-   * quotas. {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException} identifies the exceeded limit:
-   * `organization.backupCopyRegions`,
-   * `organization.distinctBackupCopyRegions`, or
-   * `organization.retainedBackupBytes`. Choose fewer destinations, remove
-   * unneeded backups, or request a higher limit before retrying.
-   *
-   * An organization captures a limited number of backups at once, scheduled
-   * ones included (`organization.activeBackups`); a request above it returns
-   * {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}. Create the backup again after another has
-   * finished. A scheduled capture above the limit is not refused or skipped: it
-   * waits for room.
-   *
-   * The caller also needs read access to the source graph.
+   * Poll {@link LeylineClient.getGraphBackup} until `available`. Deleting the source graph does
+   * not delete its backups. Backups expire at `expiresAt` even if cleanup runs
+   * later. Exceeding `organization.backupCopyRegions`,
+   * `organization.distinctBackupCopyRegions`, `organization.retainedBackupBytes`,
+   * or `organization.activeBackups` (which also counts scheduled captures)
+   * returns {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}. Scheduled captures above
+   * `organization.activeBackups` wait for room instead of failing.
    *
    * Granted by `owner` or `backupAdmin` at `organization`.
    *
@@ -351,26 +294,16 @@ export class LeylineClient {
   }
 
   /**
-   * Restore an available backup, or a retained history state, into a new graph
-   * in the same organization. The target name is reserved while work runs. The
-   * graph becomes visible atomically with succeeded. An admitted restore
-   * survives later backup expiration or deletion and history retention lapse.
+   * Restore an available backup or retained history state into a new graph in
+   * the same organization. The target name is reserved while running; the graph
+   * becomes visible atomically on success. Admitted restores survive later
+   * backup deletion/expiration and history lapse.
    *
-   * A history restore carries the source history's retention policy onto the
-   * new graph, so the restored graph is protected from its first commit;
-   * `result.carried.policy` says whether that policy came across. The organization's graph
-   * limit counts the reserved target: at the limit the restore is refused
-   * with ServiceQuotaExceededException, quota `organization.graphs`, not
-   * queued to fail later. Delete a graph and repeat the request; waiting does
-   * not help.
-   *
-   * An organization runs a limited number of restores at once
-   * (`organization.activeRestores`), a failed one counting until it has
-   * cleaned up; a request above it returns {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}.
-   * Repeat the request after another has finished.
-   *
-   * Retries recheck the caller's access to the source and authority to create
-   * the target graph.
+   * History restores carry the source retention policy (`result.carried.policy`
+   * reports whether it applied). Exceeding `organization.graphs` (including
+   * pending restore targets) or `organization.activeRestores` returns
+   * {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}. Retries recheck source read and target
+   * creation permissions.
    *
    * A permission internal to the service: granted by `graphAdmin` at `allGraphs`. A permission internal to the service, when a condition on the input holds: granted by `owner` at `organization`; `historyAdmin` at `allHistories` or `history`. A permission internal to the service, when a condition on the input holds: granted by `owner` or `backupAdmin` at `organization`.
    *
@@ -387,28 +320,14 @@ export class LeylineClient {
   }
 
   /**
-   * Reserve an import. Declare one `source`: the files you intend to upload,
-   * or a prefix in your own S3 bucket.
+   * Reserve an import into an existing empty graph from either uploaded files
+   * or an S3 prefix.
    *
-   * For an upload source, upload each declared file through {@link LeylineClient.startImportFileUpload}, which hands out
-   * that file's URLs when you are ready to send it, and finish it with
-   * {@link LeylineClient.completeImportFileUpload}. Nothing is read until
-   * you call {@link LeylineClient.startImport}. Uploaded files expire 7 days after they are
-   * uploaded, and an upload session you have not completed (a multipart
-   * upload) is discarded after 3 days, so start the import before then. The
-   * import itself stays `pendingStart` until you start or cancel it;
-   * starting it after a file has expired is refused with
-   * {@link __errors.ConflictException | ConflictException} (reason `invalidState`), naming the files it is
-   * still waiting for, and you can upload those again and retry. Abandoning
-   * the job costs nothing but the bytes you uploaded. An S3 source needs no
-   * upload at all: the prefix is listed and read when the import starts, and
-   * the import is `pendingStart` until then too.
-   *
-   * The target graph must already exist and be empty. In a CSV import, a
-   * mapping `header` that declares an unsupported column type is refused as
-   * invalid input naming `mappings/{index}/header`.
-   * `clientToken` makes a lost response safe to retry without reserving a
-   * second import.
+   * For uploads, send each file via {@link LeylineClient.startImportFileUpload} and finish it with
+   * {@link LeylineClient.completeImportFileUpload}, then call {@link LeylineClient.startImport}. Uploaded files expire 7 days after they are uploaded, and an upload session you have not completed (a multipart upload) is discarded after 3 days, so start the import before then.
+   * Starting after expiry returns {@link __errors.ConflictException | ConflictException} (`invalidState`) naming
+   * missing files. S3 sources are listed and read when started. Unsupported
+   * CSV mapping column types fail validation at `mappings/{index}/header`.
    *
    * Granted by `graphAdmin` or `graphWriter` at `allGraphs` or `graph`.
    *
@@ -427,35 +346,17 @@ export class LeylineClient {
   /**
    * Create an index under a name you choose.
    *
-   * Returns the index in `creating` state while it is built, or in `ready`
-   * state with its `generation` when no build is needed. Queries can use it
-   * once its build completes, which can be a short time before its state
-   * becomes `ready`. Rely on it once it is `ready`: a read that passes its
-   * `generation` as `readView.atLeastGeneration` reads a snapshot that
-   * includes it. Poll {@link LeylineClient.getIndex} for status.
+   * Returns `creating` while building, or `ready` with its `generation` if no
+   * build is needed; poll {@link LeylineClient.getIndex} and rely on it once `ready` (pass its
+   * `generation` as `readView.atLeastGeneration` to observe it). Redeclaring an
+   * identical index returns its state or resumes a failed build; reusing a name
+   * with different config returns {@link __errors.ConflictException | ConflictException}.
    *
-   * Declaring the same index again returns its current state. It also resumes
-   * a failed or stalled build. Reusing the name with different configuration
-   * returns {@link __errors.ConflictException | ConflictException}.
-   *
-   * A running import or graph algorithm can block index creation. Retry
-   * after that work finishes. Building an index reserves its estimated
-   * maximum cost; insufficient balance returns
-   * {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException} with `organization.balance` before
-   * creating the index.
-   *
-   * The graph's index limit is `graph.indexes`. Delete an unused index with
-   * {@link LeylineClient.deleteIndex} to free a slot. Redeclaring an existing index does not
-   * consume another slot.
-   *
-   * An organization builds a limited number of indexes at once, across all its
-   * graphs (`organization.activeIndexBuilds`). At that limit, a new index on a
-   * graph that holds or has held nodes, and the retry of a failed build, return
-   * {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}; a new index is then not declared. Declare
-   * it again after another index is ready or has failed. A graph that never
-   * held a node, or was reverted to before its first one, has nothing to build
-   * and takes no place. Repeating the
-   * declaration of an index whose build is under way takes no second place.
+   * Running imports or algorithms can block creation. Building reserves its
+   * estimated maximum cost (`organization.balance`). Limits: `graph.indexes`
+   * (delete an index with {@link LeylineClient.deleteIndex} to free a slot) and
+   * `organization.activeIndexBuilds` across graphs (graphs that never held a
+   * node, and retries of in-flight builds, do not consume a build slot).
    *
    * Granted by `graphAdmin` at `allGraphs` or `graph`.
    *
@@ -472,28 +373,18 @@ export class LeylineClient {
   }
 
   /**
-   * Run a read-only Cypher query or graph algorithm as a background job.
+   * Run a read-only Cypher query or graph algorithm as a background job (`202`).
    *
-   * Returns `202` with a queued job. The job is readable through
-   * {@link LeylineClient.getQueryJob} as soon as this call returns. Poll it until it succeeds
-   * or fails. Read-only queries return paginated rows through
-   * {@link LeylineClient.listQueryJobResults}. Algorithms can write node properties; their result
-   * identifies the property and the generation containing it.
-   * PageRank accepts an optional `source` node key or a nonempty `sources`
-   * list of node keys. `scc` returns canonical directed component IDs and
-   * `kcore` returns coreness in the simple undirected graph.
-   * `CALL louvain({...})` detects communities in the undirected graph and
-   * returns the smallest node ID in each node's community as an integer.
+   * Poll {@link LeylineClient.getQueryJob} until terminal; read-only jobs serve paginated rows via
+   * {@link LeylineClient.listQueryJobResults}, and algorithms report their written property and
+   * generation. Supported `CALL` options: PageRank accepts `source` or nonempty
+   * `sources`; `scc` returns canonical directed component IDs; `kcore` returns
+   * simple undirected coreness; `louvain` returns the smallest node ID in each
+   * undirected community as an integer.
    *
-   * An active job or import can block submission with {@link __errors.ConflictException | ConflictException}.
-   * Retry after the conflicting work finishes.
-   * An organization runs a limited number of query, history query and
-   * algorithm jobs at once (`organization.activeQueryJobs`); a job above it
-   * returns {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}. Submit it again after one of them
-   * ends, or cancel one with {@link LeylineClient.cancelQueryJob}.
-   * Reuse the same `clientToken` and inputs after a lost response to retrieve
-   * the original job in its current state. Different inputs with that token
-   * return `clientTokenMismatch`.
+   * Active jobs or imports can return {@link __errors.ConflictException | ConflictException}. Exceeding
+   * `organization.activeQueryJobs` returns {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}.
+   * Reuse `clientToken` with identical inputs to retrieve the original job.
    *
    * A permission internal to the service: granted by `graphAdmin`, `graphWriter` or `graphReader` at `allGraphs` or `graph`. A permission internal to the service, checked by the service: granted by `graphAdmin` or `graphWriter` at `allGraphs` or `graph`.
    *
@@ -546,15 +437,15 @@ export class LeylineClient {
    * Delete a backup.
    *
    * The backup becomes unavailable for new restores. Storage cleanup runs in
-   * the background. Restores accepted before deletion can still complete. The answer carries
-   * no body; {@link LeylineClient.getGraphBackup} reads the backup afterwards with status `deleted`
-   * while its tombstone remains. An authorized repeat delete answers 204,
-   * including after a lost response or after cleanup removes the tombstone.
-   * A missing backup also answers 204 without comparing revisions. An
-   * undeleted backup with a stale revision answers 409 with reason `versionMismatch`.
-   * A deleted backup holds no retained-backup bytes and stays listed with
-   * status `deleted` for a period, then Get answers `ResourceNotFoundException`
-   * and listings omit it.
+   * the background. Restores accepted before deletion can still complete. The
+   * answer carries no body; {@link LeylineClient.getGraphBackup} reads the backup afterwards with
+   * status `deleted` until cleanup removes it. An authorized repeat delete
+   * answers 204, including after a lost response or after cleanup removes the
+   * backup. A missing backup also answers 204 without comparing revisions. An
+   * undeleted backup with a stale revision answers 409 with reason
+   * `versionMismatch`. A deleted backup holds no retained-backup bytes and
+   * stays listed with status `deleted` for a period, then Get answers
+   * `ResourceNotFoundException` and listings omit it.
    *
    * Granted by `owner` or `backupAdmin` at `organization`.
    *
@@ -577,12 +468,12 @@ export class LeylineClient {
    * own expiration and can be managed with {@link LeylineClient.updateGraphBackup} or
    * {@link LeylineClient.deleteGraphBackup}. Send the schedule's current revision.
    * An authorized repeat delete answers 204, including after a lost response
-   * or after cleanup removes the tombstone. A missing schedule also answers
+   * or after cleanup removes the schedule. A missing schedule also answers
    * 204 without comparing revisions. An undeleted schedule with a stale
-   * revision answers 409 with reason `versionMismatch`. While its tombstone
-   * remains, {@link LeylineClient.getGraphBackupSchedule} reads the schedule with status `deleted`.
-   * After that period Get answers `ResourceNotFoundException` and listings omit
-   * it. A deleted schedule holds no schedule count.
+   * revision answers 409 with reason `versionMismatch`. Deleted schedules
+   * remain readable with status `deleted` via {@link LeylineClient.getGraphBackupSchedule} until
+   * cleanup removes them, then Get answers `ResourceNotFoundException` and
+   * listings omit them. A deleted schedule holds no schedule count.
    *
    * Granted by `owner` or `backupAdmin` at `organization`.
    *
@@ -692,8 +583,9 @@ export class LeylineClient {
    * cost for this organization.
    *
    * This operation never creates a query job, queues a graph write, mutates the
-   * graph, or records billable usage. It plans against the reported manifest
-   * generation and returns which execution surface would run the statement.
+   * graph, or records billable usage. It plans against the generation returned
+   * in the response, as selected by `readView`, and returns which execution
+   * surface would run the statement.
    *
    * Granted by `graphAdmin`, `graphWriter` or `graphReader` at `allGraphs` or `graph`.
    *
@@ -712,104 +604,39 @@ export class LeylineClient {
   /**
    * Run a Cypher read or write against one graph.
    *
-   * **Writes.** The default `synchronous` mode waits briefly for completion.
-   * A write can still return `queued`: the request is admitted, not complete.
-   * Poll {@link LeylineClient.getWrite} for its outcome.
-   * Set `executionMode` to `queued` to skip the wait. Writes are atomic.
-   * Concurrent writes can commit in either order, regardless of acceptance
-   * order. Wait for each dependent write to succeed before submitting the next.
+   * **Writes.** The default `synchronous` mode waits briefly for completion,
+   * returning `queued` if still in flight (poll {@link LeylineClient.getWrite}). Set
+   * `executionMode` to `queued` to skip the wait. Writes are atomic, return no
+   * rows, and concurrent writes can commit in either order. A rejected write
+   * that was waited for returns {@link __errors.ValidationException | ValidationException} with `writeId`. Retry
+   * lost or retryable writes with the same `clientToken` and inputs (retries of
+   * committed writes return `replayed: true`). `writeConflict` and
+   * `processingExhausted` spend the token; submit a new write with a new token.
    *
-   * A write returns no rows: a statement that changes data cannot have a
-   * `RETURN` clause, and its response has empty `columns` and `rows`.
+   * **Limits and retries.** Synchronous writes share a per-graph rate limit
+   * (`graph.syncWriteRequestRate`); queued writes do not. `materializationPending`
+   * and `compactionPending` mean retry after `Retry-After` with the same token.
+   * Request bodies are capped at 1 MiB, synchronous changes at 8 MiB / 1,000
+   * touched entities (`syncWriteTooLarge`), and responses at 5 MiB
+   * (`responseTooLarge`; use `LIMIT`, `keyset` pagination, or {@link LeylineClient.createQueryJob}).
+   * `queryTimeout` and `rowLimitExceeded` roll back any proposed write.
    *
-   * A write that was accepted, waited for and then rejected returns
-   * {@link __errors.ValidationException | ValidationException} with its `writeId`. {@link LeylineClient.getWrite} shows why, and the
-   * units it was billed.
+   * **Explain, stopping, and parameters.** Prefix with `EXPLAIN` to inspect a
+   * plan without changing data (diagnostic output is unstable). Aborting an
+   * HTTP request does not cancel server work or roll back admitted writes; use
+   * {@link LeylineClient.createQueryJob} and {@link LeylineClient.cancelQueryJob} for cancellable work. Pass values in
+   * `parameters` as {@link m.ResultValue | ResultValue} objects (nodes, relationships, and paths are
+   * refused).
    *
-   * Keep the same `clientToken` and inputs when retrying a write. A retry of a
-   * committed write reports the original generation with `replayed` true and
-   * does not execute the statement again. A {@link __errors.ConflictException | ConflictException} with
-   * `writeConflict` or `processingExhausted` is the exception: the write was
-   * refused for good and its token is spent, so submit it again as a new write
-   * with a new `clientToken`.
-   *
-   * **Limits and retries.** Synchronous writes share a per-graph request-rate
-   * limit. {@link __errors.ThrottlingException | ThrottlingException} can include
-   * `graph.syncWriteRequestRate`. Follow `Retry-After` and back off with
-   * jitter. Queued writes are not subject to this limit.
-   * {@link __errors.ConflictException | ConflictException} with `materializationPending` or `compactionPending`
-   * means the graph needs to finish background maintenance before this write
-   * can commit. Wait as directed and retry with the original token and inputs.
-   *
-   * The request body is limited to 1 MiB. Keep synchronous changes within
-   * 8 MiB of encoded data and 1,000 touched nodes or relationships. Larger
-   * changes can return {@link __errors.ValidationException | ValidationException} with `syncWriteTooLarge` before
-   * committing. Use imports for bulk data.
-   *
-   * **Read results.** Use `LIMIT` to bound results. A response above 5 MiB
-   * returns {@link __errors.ValidationException | ValidationException} with `responseTooLarge`. Use `keyset`
-   * pagination for compatible ordered reads or {@link LeylineClient.createQueryJob} for longer
-   * reads. A query that exceeds its execution time or intermediate row limit
-   * returns `queryTimeout` or `rowLimitExceeded`, and any write it proposed is
-   * not applied.
-   *
-   * **Explain.** Start a statement with `EXPLAIN` to have it described instead
-   * of run: no data changes, even for a write. The result's columns and text
-   * are unstable diagnostics that can change at any time, so do not parse them.
-   * A statement that parses but cannot be planned can return a successful
-   * response whose rows say why.
-   *
-   * **Stopping.** A synchronous request has no server-side cancellation. If
-   * you close the connection or abort the request, you stop waiting for the
-   * response: execution may continue, work it does is still metered, and a
-   * write it admitted can still commit and is not rolled back. Retry a write
-   * with the same `clientToken` to learn its outcome. To be able to stop work,
-   * submit it with {@link LeylineClient.createQueryJob} and stop it with {@link LeylineClient.cancelQueryJob}.
-   *
-   * **Parameters.** Use `parameters` for values instead of inserting them into
-   * query text. Each value is a {@link m.ResultValue | ResultValue}, the form a result row uses: an
-   * object with one member named for its kind, such as `{"integer": 10}`,
-   * `{"float": 10.0}`, `{"string": "Ada"}`, `{"boolean": true}` or
-   * `{"list": [{"integer": 1}, null]}`. A null is a bare `null`. A value
-   * without that form, such as a plain number or string, or a number outside
-   * its kind's range, returns {@link __errors.ValidationException | ValidationException} with `cannotParse`. A node,
-   * relationship or path, also inside a list, returns {@link __errors.ValidationException | ValidationException}
-   * with `fieldValidationFailed`. A refused statement is not executed or queued.
-   *
-   * **Differences from openCypher.**
-   *
-   * - A variable-length relationship, such as `-[:follows*1..3]->`, returns at
-   *   most one row for each node it reaches from its start node, not one row for
-   *   each path. `count(*)` therefore does not count paths. A relationship or
-   *   path variable that it binds holds one of the shortest matching walks.
-   * - `toString` of a float writes no fraction for a whole number
-   *   (`toString(1.0)` is `"1"`) and does not use exponent notation.
-   * - `ceil`, `floor` and `round` of an integer return that integer, not a
-   *   float, so dividing the result by an integer is integer division.
-   * - Column names without `AS` are derived as {@link m.ColumnList | ColumnList} describes.
-   *
-   * **String literals.** Quote a literal with `'` or `"`. A backslash starts an
-   * escape: `\\`, `\'`, `\"`, `\b`, `\f`, `\n`, `\r` and `\t` (the letters in
-   * either case), `\uXXXX` (four hexadecimal digits) and `\UXXXXXXXX` (eight).
-   * Two `\u` escapes that form a UTF-16 surrogate pair write one character. Any
-   * other backslash sequence, and a lone surrogate, refuses the statement with
-   * {@link __errors.ValidationException | ValidationException}; write `\\` for a backslash. A parameter value is
-   * taken as it is.
-   *
-   * **Arithmetic.** An integer result outside the signed 64-bit range, a
-   * division or remainder by zero, and a float result that is not finite
-   * (overflow or an invalid operation) refuse the statement with
-   * {@link __errors.ValidationException | ValidationException}. Nothing is applied: a write whose expression
-   * refuses changes no data. `toFloat` of text that is not a finite number
-   * returns null.
-   *
-   * **Constraints.** A write that creates a node under a key another node
-   * already holds, renames a node onto a key another node holds, or deletes a
-   * node that still has relationships returns {@link __errors.ConflictException | ConflictException} with
-   * `keyAlreadyExists` or `nodeHasRelationships`. Nothing is applied. Choose
-   * another key, use `MERGE` to match existing nodes (for example when adding
-   * a relationship to an existing endpoint), or delete the relationships first
-   * (`DETACH DELETE` does both in one statement).
+   * **Cypher notes.** Variable-length patterns return at most one row per
+   * reached node (shortest walk, not all paths). `toString` omits trailing `.0`
+   * and exponent notation; `ceil`/`floor`/`round` on integers return integers;
+   * unaliased columns follow {@link m.ColumnList | ColumnList}. String escapes support `\\`, `\'`,
+   * `\"`, `\b`, `\f`, `\n`, `\r`, `\t`, `\uXXXX` (including surrogate pairs),
+   * and `\UXXXXXXXX`. Integer overflow, division by zero, and non-finite
+   * floats fail with {@link __errors.ValidationException | ValidationException} (`toFloat` on invalid text returns
+   * null). Duplicate node keys and deleting connected nodes fail with
+   * `keyAlreadyExists` or `nodeHasRelationships` (`MERGE` / `DETACH DELETE`).
    *
    * A permission internal to the service: granted by `graphAdmin`, `graphWriter` or `graphReader` at `allGraphs` or `graph`. A permission internal to the service, checked by the service: granted by `graphAdmin` or `graphWriter` at `allGraphs` or `graph`.
    *
@@ -877,24 +704,13 @@ export class LeylineClient {
   }
 
   /**
-   * Retrieve this organization's prepaid balance, its credit limit, and what it
-   * may still spend.
+   * Retrieve this organization's prepaid balance, credit limit, reservations,
+   * and available spend (`availableMicroUsd`).
    *
-   * Every organization spends against one balance. Billable work is refused
-   * (`ServiceQuotaExceededException`, quota `organization.balance`) when
-   * `availableMicroUsd` is at or below zero. Rates play no part in that
-   * decision. A personal organization created at signup is admitted while no
-   * usage has been priced against it in the current month. A credit limit is granted by an operator
-   * for a contract, expires, and counts as zero once it has.
-   *
-   * Work that outlives its request (imports, query and algorithm jobs, index
-   * builds, backups, restores) reserves its bounded maximum cost when it
-   * starts, so a balance that would not cover it refuses the start rather than
-   * the work. `heldMicroUsd` is what is reserved right now, and
-   * `availableMicroUsd` is net of it. A reservation is released when the work
-   * ends.
-   *
-   * The balance falls as usage is priced, after the work completes.
+   * Long-running work (imports, jobs, index builds, backups, restores) reserves
+   * its bounded maximum cost in `heldMicroUsd` at admission and releases it on
+   * completion; balances fall as completed usage is priced. See Balance for
+   * admission rules.
    *
    * Granted by `owner` or `usageViewer` at `organization`.
    *
@@ -1025,6 +841,30 @@ export class LeylineClient {
    */
   getGraphBackupSchedule(input: m.GetGraphBackupScheduleInput, options?: RequestOptions): Promise<m.GetGraphBackupScheduleOutput> {
     return this.#transport.send(spec.GetGraphBackupSchedule, input, options);
+  }
+
+  /**
+   * Retrieve one graph by name.
+   *
+   * Matches `name` without regard to case within the organization.
+   *
+   * `generation`, the counts and the sizes are the last reported ones, not
+   * live. They can lag recent synchronous writes, so a newly written graph can
+   * report zero nodes and edges and no sizes while queries already return its
+   * data. To count what the graph holds now, query it with {@link LeylineClient.executeQuery}.
+   *
+   * Granted by `graphAdmin`, `graphWriter` or `graphReader` at `allGraphs` or `graph`.
+   *
+   * Input: GetGraphByNameInput.
+   *
+   * Returns: GetGraphByNameOutput.
+   *
+   * Modeled errors: ResourceNotFoundException, AccessDeniedException, InternalServerException, ThrottlingException, ValidationException. Transport, timeout and decoding failures can also occur.
+   *
+   * This operation is safe to retry under the configured retry policy.
+   */
+  getGraphByName(input: m.GetGraphByNameInput, options?: RequestOptions): Promise<m.GetGraphByNameOutput> {
+    return this.#transport.send(spec.GetGraphByName, input, options);
   }
 
   /**
@@ -1618,25 +1458,15 @@ export class LeylineClient {
   }
 
   /**
-   * List the graphs your credentials can read, across all home regions.
+   * List readable graphs across all home regions.
    *
-   * Without `search`, results are ordered by identifier. Concurrent creates,
-   * edits, or access changes can affect later pages; the listing is not a
-   * snapshot. A page can be short or empty while `nextToken` is present.
+   * Ordered by identifier without `search` (non-snapshot; pages can be short or
+   * empty while `nextToken` is present). Each graph's `generation`, counts, and
+   * sizes can lag recent writes; see {@link m.GraphData | GraphData}.
    *
-   * Each graph's `generation`, counts and sizes are the last reported ones, not
-   * live. They can lag recent synchronous writes, so a newly written graph can
-   * list zero nodes and edges and no sizes while queries already return its
-   * data. To count what a graph holds now, query it with {@link LeylineClient.executeQuery}.
-   *
-   * With `search`, search names, descriptions, identifiers, and observed node
-   * labels. Results are ordered by relevance across at most 1,000 matches.
-   * Name matches rank above description and label matches. Search results
-   * can lag changes, and observed labels can be sampled or outdated.
-   * Use each graph's search metadata to assess freshness and coverage.
-   *
-   * With `pinnedOnly`, list the signed-in user's saved pins in identifier
-   * order, optionally narrowed by `search`.
+   * With `search`, returns up to 1,000 matches ordered by relevance (name above
+   * description and sampled labels; may lag changes). With `pinnedOnly`, lists
+   * the signed-in user's saved pins in identifier order.
    *
    * The default page size is 100 results.
    *
@@ -1662,8 +1492,8 @@ export class LeylineClient {
   }
 
   /**
-   * List the indexes a caller declared on a graph, and whether each is usable yet.
-   * The engine's own reserved indexes are not listed.
+   * List the caller-created indexes on a graph and whether each is usable yet.
+   * Built-in indexes are omitted.
    *
    * The default page size is 100 results.
    * The result order is unspecified.
@@ -1869,9 +1699,9 @@ export class LeylineClient {
    * List the individual charges behind a month's usage, one per graph per day.
    *
    * Lines include usage from every serving region. Their costs allocate each
-   * organization-wide day, so an unfiltered month sums to the total from {@link LeylineClient.getUsage}.
-   * Replica storage and transfer usage before December 2026 use the control home's
-   * published figure. From that month onward, they sum every destination region.
+   * organization-wide day, so an unfiltered month sums to the total from
+   * {@link LeylineClient.getUsage}. Replica storage and transfer usage are reported per destination
+   * region.
    * If any home is unavailable, the request fails with {@link __errors.ServiceUnavailableException | ServiceUnavailableException};
    * no partial page is returned. The same holds, with reason `usageIncomplete`,
    * for a page that includes usage of a day whose organization-wide total is not
@@ -1952,32 +1782,20 @@ export class LeylineClient {
   }
 
   /**
-   * Restore an earlier retained state into the existing graph.
+   * Restore a retained state as the graph's next committed generation (commit
+   * kind `revert`), preserving the graph's id, name, access, group, and policy.
+   * Intermediate commits remain retained, so you can revert the revert.
    *
-   * The selected state becomes the graph's next committed generation, with
-   * commit kind `revert`. The graph keeps its identifier, name, access,
-   * group, and retention policy. Intermediate commits remain available for
-   * their retention period, so you can revert the revert.
-   *
-   * The response identifies an accepted write. Poll {@link LeylineClient.getWrite} until it
-   * succeeds, then pass its `generation` as `readView.atLeastGeneration`
-   * to {@link LeylineClient.executeQuery}. Concurrent writes can commit on either side of the
-   * revert. Wait for prior writes before submitting it, and wait for it to
-   * succeed before submitting dependent writes.
-   *
-   * The selected state is resolved once and returned in `readView`.
-   * Expired states return `historyExpired`; times outside capture return
-   * `historyGap`; a graph with no history returns `historyNotEnabled`.
-   * If the state becomes unavailable before the revert completes, the write
-   * is `rejected` and changes nothing. Select a retained state and submit
-   * a new revert.
+   * Poll {@link LeylineClient.getWrite} until it succeeds, then pass its `generation` as
+   * `readView.atLeastGeneration`. Concurrent writes can commit on either side;
+   * wait for prior writes before reverting. Invalid selections return
+   * `historyExpired`, `historyGap`, or `historyNotEnabled`. If the state
+   * expires before completion, the write ends `rejected` with no change.
    *
    * Retries with the same `clientToken` and `readView` return the original
    * write for 30 days. Work has a seven-day deadline that retries do not
    * extend. {@link LeylineClient.getWrite} retains a completed revert's outcome for 30 days
-   * after completion. A retry of a revert that already finished, once its
-   * original write is no longer retained, returns `invalidState`; it never
-   * queues a second revert.
+   * after completion. Later retries return `invalidState` and never re-queue.
    *
    * Granted by `graphAdmin` or `graphWriter` at `allGraphs` or `graph`.
    *
@@ -1996,22 +1814,15 @@ export class LeylineClient {
   /**
    * Search an organization's recorded audit events.
    *
-   * Filters combine with AND. Values within `actions` or `outcomes` combine
-   * with OR. Text searches use the names recorded with each event; later
-   * renames do not change those records. The time range defaults to the last
-   * 24 hours and can span at most 31 days. Search state and results expire
-   * after eight hours. The response records the effective range, including
-   * defaults, and a replay returns that same range.
+   * Filters AND together; values within `actions` or `outcomes` OR together.
+   * Text matching uses recorded event names (unaffected by later renames). The
+   * time range defaults to the last 24 hours and can span at most 31 days.
+   * Search state and results expire after eight hours. The response echoes the
+   * effective range.
    *
-   * Reuse the same `clientToken` and inputs to retrieve the same search while
-   * it remains available. Different inputs with that token are refused with
-   * `ValidationException` and the reason `clientTokenMismatch`.
-   *
-   * An organization runs a limited number of searches at once
-   * (`organization.activeAuditSearches`); a new one above it returns
-   * {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}. Read a running search until it has ended,
-   * then start again. A search nobody reads stops counting shortly after its
-   * deadline. A retry with a started search's token returns that search.
+   * Reuse `clientToken` and inputs to retrieve the same search (`clientTokenMismatch`
+   * if inputs differ). Exceeding `organization.activeAuditSearches` returns
+   * {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}.
    *
    * Granted by `owner`, `auditViewer` or `auditAdmin` at `organization`.
    *
@@ -2055,24 +1866,14 @@ export class LeylineClient {
   }
 
   /**
-   * Seal the uploads and start building the graph.
+   * Seal uploads (or list the S3 prefix) and start building the graph from a
+   * `pendingStart` import. Poll {@link LeylineClient.getImport} for status.
    *
-   * Checks that every declared file has arrived — a missing one is refused with
-   * {@link __errors.ValidationException | ValidationException} naming it — then moves the job to `running` and
-   * begins. For an S3 source it lists the prefix instead, refusing with
-   * {@link __errors.ValidationException | ValidationException} when the role cannot be assumed, the listing is
-   * denied, or it holds more than 10,000 objects or 10 TB, or more than 50,000
-   * keys of any size (empty ones included). An organization may have only so
-   * many imports running at once; a start past that is refused with
-   * {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException} naming `organization.activeImports` as its
-   * `quotaCode`, and succeeds once one has finished, failed or been cancelled.
-   * Poll {@link LeylineClient.getImport} to follow it.
-   *
-   * Only a `pendingStart` job can start. Starting is the one-way door between
-   * "not yet read" and "being read". Repeat the same `clientToken` to replay
-   * a lost response without starting a second build.
-   * The graph must still be empty and have no live graph-algorithm job when the
-   * start is committed; either race returns {@link __errors.ConflictException | ConflictException}.
+   * Missing upload files fail validation. S3 prefixes are refused if the role
+   * cannot be assumed, listing is denied, or they exceed 10,000 objects, 10 TB,
+   * or 50,000 keys (empty ones included). Exceeding `organization.activeImports`
+   * returns {@link __errors.ServiceQuotaExceededException | ServiceQuotaExceededException}. The target graph must still be
+   * empty with no live algorithm job (`ConflictException` otherwise).
    *
    * Granted by `graphAdmin` or `graphWriter` at `allGraphs` or `graph`.
    *
