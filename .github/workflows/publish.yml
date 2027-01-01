@@ -18,6 +18,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: release
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +57,14 @@ jobs:
           fi
           tgz=$(npm pack --ignore-scripts | tail -n 1)
           echo "TGZ=$tgz" >> "$GITHUB_ENV"
+      # The same check as ci.yml, which publishing does not wait for.
+      - name: Verify no internal org leaks
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          if grep -rn "Operation-Leyline" README.md docs package.json src 2>/dev/null; then
+            echo "::error::Internal organization name leaked into public SDK files"
+            exit 1
+          fi
       - name: Publish to npm via OIDC Trusted Publishing
         if: steps.version.outputs.skip != 'true'
         run: npm publish "$TGZ" --registry https://registry.npmjs.org --access public --provenance --ignore-scripts
