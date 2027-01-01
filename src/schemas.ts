@@ -134,13 +134,13 @@ export const S_DeleteIndexInput: Schema = structure(() => ({ organizationId: str
 
 export const S_DeleteIndexOutput: Schema = structure(() => ({ generation: integer(64) }), {  }, ["generation"]);
 
-export const S_EstimateQueryInput: Schema = structure(() => ({ organizationId: string, graphId: string, query: string, parameters: S_QueryParameters, readView: S_GraphReadView }), {  }, ["organizationId", "graphId", "query"]);
+export const S_EstimateQueryInput: Schema = structure(() => ({ organizationId: string, graphId: string, query: string, parameters: S_QueryParameters, readView: S_GraphReadView, paginationMode: string, pageSize: integer(32) }), {  }, ["organizationId", "graphId", "query"]);
 
 export const S_EstimateQueryOutput: Schema = structure(() => ({ readView: S_ResolvedGraphReadView, estimatedReadUnits: integer(64), executionClass: string, generation: integer(64) }), {  }, ["estimatedReadUnits", "executionClass", "generation"]);
 
 export const S_ExecuteQueryInput: Schema = structure(() => ({ organizationId: string, graphId: string, query: string, parameters: S_QueryParameters, readView: S_GraphReadView, executionMode: string, paginationMode: string, nextToken: string, clientToken: string, pageSize: integer(32) }), {  }, ["organizationId", "graphId", "query"]);
 
-export const S_ExecuteQueryOutput: Schema = structure(() => ({ readView: S_ResolvedGraphReadView, columns: S_ColumnList, rows: S_RowList, stats: S_QueryStats, executionMode: string, nextToken: string, writeId: string, replayed: boolean, generation: integer(64) }), {  }, ["columns", "rows", "executionMode"]);
+export const S_ExecuteQueryOutput: Schema = structure(() => ({ readView: S_ResolvedGraphReadView, columns: S_ColumnList, rows: S_RowList, stats: S_QueryStats, executionMode: string, nextToken: string, writeId: string, replayed: boolean, generation: integer(64), textWindowExhausted: boolean, textTotal: S_TextTotal }), {  }, ["columns", "rows", "executionMode"]);
 
 export const S_ExportCounts: Schema = structure(() => ({ nodes: integer(64), edges: integer(64) }), {  }, []);
 
@@ -185,6 +185,10 @@ export const S_GetGraphBackupOutput: Schema = structure(() => ({ backup: S_Graph
 export const S_GetGraphBackupScheduleInput: Schema = structure(() => ({ organizationId: string, scheduleId: string }), {  }, ["organizationId", "scheduleId"]);
 
 export const S_GetGraphBackupScheduleOutput: Schema = structure(() => ({ schedule: S_GraphBackupScheduleData }), {  }, ["schedule"]);
+
+export const S_GetGraphByNameInput: Schema = structure(() => ({ organizationId: string, name: string }), {  }, ["organizationId", "name"]);
+
+export const S_GetGraphByNameOutput: Schema = structure(() => ({ graph: S_GraphData }), {  }, ["graph"]);
 
 export const S_GetGraphGroupInput: Schema = structure(() => ({ organizationId: string, groupId: string }), {  }, ["organizationId", "groupId"]);
 
@@ -588,6 +592,8 @@ export const S_TestImportSourceInput: Schema = structure(() => ({ organizationId
 
 export const S_TestImportSourceOutput: Schema = structure(() => ({ accessible: boolean, discovered: S_ImportDiscovery, sampleKeys: S_ImportSampleKeys, failureReason: string, awsErrorCode: string, objectProbeStatus: string }), {  }, ["accessible"]);
 
+export const S_TextTotal: Schema = structure(() => ({ count: integer(64), relation: string }), {  }, ["count", "relation"]);
+
 export const S_ThrottlingException: Schema = structure(() => ({ requestId: string, message: string, quotaCode: string, retryAfterSeconds: integer(32) }), {  }, ["message"]);
 
 export const S_UpdateGraphBackupInput: Schema = structure(() => ({ organizationId: string, backupId: string, clientToken: string, expectedRevision: string, expiration: S_GraphBackupExpirationChange }), {  }, ["organizationId", "backupId", "expectedRevision", "expiration"]);
@@ -923,7 +929,7 @@ export const EstimateQuery: OperationSpec = {
   apiVersionHeader: "Leyline-Version",
   path: ["v1", "organizations", { label: "organizationId" }, "graphs", { label: "graphId" }, "query", "estimate"],
   input: S_EstimateQueryInput,
-  body: ["query", "parameters", "readView"],
+  body: ["query", "parameters", "readView", "paginationMode", "pageSize"],
   output: { body: true, schema: S_EstimateQueryOutput },
   errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
   retrySafe: true,
@@ -1046,6 +1052,20 @@ export const GetGraphBackupSchedule: OperationSpec = {
   input: S_GetGraphBackupScheduleInput,
   output: { body: true, schema: S_GetGraphBackupScheduleOutput },
   errors: ["ConflictException", "ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
+  retrySafe: true,
+};
+
+export const GetGraphByName: OperationSpec = {
+  name: "GetGraphByName",
+  method: "GET",
+  bearer: true,
+  apiVersion: "2026-12-15",
+  apiVersionHeader: "Leyline-Version",
+  path: ["v1", "organizations", { label: "organizationId" }, "graphs", "by-name"],
+  input: S_GetGraphByNameInput,
+  query: [["name", "name"]],
+  output: { body: true, schema: S_GetGraphByNameOutput },
+  errors: ["ResourceNotFoundException", "AccessDeniedException", "InternalServerException", "ThrottlingException", "ValidationException"],
   retrySafe: true,
 };
 
